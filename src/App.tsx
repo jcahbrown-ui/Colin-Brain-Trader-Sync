@@ -8,6 +8,7 @@ import { QaSourceDrawer } from './components/QaSourceDrawer';
 import { ServerPortalModal } from './components/ServerPortalModal';
 import { GeminiAssistantModal } from './components/GeminiAssistantModal';
 import { HistoricalDataPanel } from './components/HistoricalDataPanel';
+import { TTSkyDeskTab } from './components/TTSkyDeskTab';
 import {
   ColinBrainRecord,
   LoadedHistoricalDataset,
@@ -15,7 +16,21 @@ import {
   WalkForwardSimulationResult,
 } from './types';
 import { PortalConfig, loadPortalConfig, savePortalConfig } from './utils/aiPortal';
+import {
+  TTSkyTransferBundle,
+  buildQuantizedTransferBundle,
+  dispatchBrainToTTSkyApp,
+} from './utils/appPortal';
+import { CapabilityOverride, evaluateCapabilityMode } from './utils/capabilityMode';
 import { MemoryBudget, profileMemoryBudget } from './utils/memoryBudget';
+import {
+  OfflineStoreStats,
+  enqueueOutboxDelta,
+  getOfflineStoreStats,
+  getPendingOutboxDeltas,
+  markOutboxFlushed,
+  saveShardCheckpoint,
+} from './utils/offlineStore';
 import { runWalkForwardOnRealBars, runWalkForwardSimulation } from './utils/quantVerifier';
 import { buildBrainRecord, generateColinPool, profileBrowserHardware } from './utils/poolEngine';
 import {
@@ -61,6 +76,14 @@ export default function App() {
   const [loadedDataset, setLoadedDataset] = useState<LoadedHistoricalDataset | null>(null);
   const [downloadingBundle, setDownloadingBundle] = useState(false);
   const [burstRunning, setBurstRunning] = useState(false);
+  const [capabilityOverride, setCapabilityOverride] = useState<CapabilityOverride>('auto');
+  const [activeTTSkyBundle, setActiveTTSkyBundle] = useState<TTSkyTransferBundle | null>(null);
+  const [offlineStats, setOfflineStats] = useState<OfflineStoreStats>({
+    backend: 'indexeddb',
+    checkpointCount: 0,
+    outboxPendingCount: 0,
+    lastCheckpointAt: null,
+  });
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   // Module 1: Per-device RAM profiler & adaptive ceiling
@@ -195,6 +218,80 @@ export default function App() {
     const totalBars = loadedDataset?.metadata.bar_count ?? 2400;
     swarmRef.current?.updateLocalBudget(memoryBudget, poolSize, totalBars);
   }, [memoryBudget, poolSize, loadedDataset]);
+
+  // Initial IndexedDB stats & browser online/offline reconnection awareness
+  const refreshOfflineStats = useCallback(async () => {
+    const stats = await getOfflineStoreStats();
+    setOfflineStats(stats);
+  }, []);
+
+  useEffect(() => {
+    void refreshOfflineStats();
+    const onOffline = () => {
+      showToast('ok', 'Network offline — CNB continues locally & queues deltas to IndexedDB Outbox.');
+    };
+    const onOnline = () => {
+      showToast('ok', 'Network restored — ready to flush queued IndexedDB deltas to peers.');
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [refreshOfflineStats, showToast]);
+
+  // Auto-flush IndexedDB Outbox when swarm peer connects or reconnects
+  useEffect(() => {
+    if (swarmSnapshot.status !== 'connected' || !swarmRef.current) return;
+    let cancelled = false;
+    void (async () => {
+      const pending = await getPendingOutboxDeltas();
+      if (cancelled || pending.length === 0 || !swarmRef.current) return;
+      const flushed: string[] = [];
+      for (const entry of pending) {
+        if (swarmRef.current.broadcastEliteDelta(entry.delta)) {
+          flushed.push(entry.lineageHash);
+        }
+      }
+      if (flushed.length > 0) {
+        await markOutboxFlushed(flushed);
+        await refreshOfflineStats();
+        if (!cancelled) {
+          showToast('ok', `Synced ${flushed.length} offline Outbox brain delta(s) after reconnect.`);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [swarmSnapshot.status, refreshOfflineStats, showToast]);
+
+  const capability = useMemo(
+    () =>
+      evaluateCapabilityMode({
+        memoryBudget,
+        override: capabilityOverride,
+        externalPeerConnected: swarmSnapshot.status === 'connected',
+        externalPythonConnected: portalConfig.mode === 'custom_colin',
+      }),
+    [memoryBudget, capabilityOverride, swarmSnapshot.status, portalConfig.mode]
+  );
+
+  const handleCycleCapabilityOverride = () => {
+    setCapabilityOverride((prev) => {
+      const next: CapabilityOverride = prev === 'auto' ? 'cnb' : prev === 'cnb' ? 'trader' : 'auto';
+      showToast(
+        'ok',
+        next === 'auto'
+          ? 'Capability mode set to Auto (RAM/CPU/SIMD benchmark).'
+          : next === 'cnb'
+          ? 'Forced Colin Network Brainstorm (CNB Factory) mode.'
+          : 'Forced Colin Neural Network Trader (low-RAM inference) mode.'
+      );
+      return next;
+    });
+  };
 
   const budget = useMemo(() => profileBrowserHardware(poolSize), [poolSize]);
   const syncBrains = useMemo(
@@ -376,30 +473,53 @@ export default function App() {
       );
       const step = shardStepRef.current++;
       const res = await pool.evolveShard(targetShard, simParams.seed, step, freshBudget);
-      setMemoryBudget(profileMemoryBudget());
+      const updatedMem = profileMemoryBudget();
+      setMemoryBudget(updatedMem);
       setWorkerTelemetry(pool.getTelemetry());
 
-      // Broadcast compact Int8 quantized elite delta if paired to a swarm peer
-      if (swarmRef.current && swarmSnapshot.mode !== 'standalone') {
-        const eliteSource = deskReadyBrains[0] || brains[0];
-        if (eliteSource) {
-          const delta = buildEliteDeltaFromBrain(
-            {
-              ...eliteSource,
-              lineageHash: `${eliteSource.lineageHash}_s${step}`,
-            },
-            swarmSnapshot.localPeerId,
-            res.eliteSample.quantizedInt8Delta,
-            res.eliteSample.scale
-          );
-          swarmRef.current.broadcastEliteDelta(delta);
+      const eliteSource = deskReadyBrains[0] || brains[0];
+      const deltaLineage = eliteSource
+        ? `${eliteSource.lineageHash}_s${step}`
+        : `shard_${simParams.seed}_${step}`;
+
+      // Directive 4: Auto-checkpoint every generation shard to IndexedDB
+      await saveShardCheckpoint({
+        id: `cp_${simParams.seed}_${step}`,
+        step,
+        seed: simParams.seed,
+        evaluatedCount: res.evaluatedCount,
+        generationsPerSec: res.generationsPerSec,
+        eliteLineageHash: deltaLineage,
+        eliteScore: res.eliteSample.score,
+        deviceClass: updatedMem.deviceClass,
+        createdAt: new Date().toISOString(),
+      });
+
+      // Broadcast compact Int8 quantized elite delta if connected, otherwise queue to IndexedDB Outbox
+      if (eliteSource) {
+        const delta = buildEliteDeltaFromBrain(
+          {
+            ...eliteSource,
+            lineageHash: deltaLineage,
+          },
+          swarmSnapshot.localPeerId,
+          res.eliteSample.quantizedInt8Delta,
+          res.eliteSample.scale
+        );
+        const sent =
+          swarmRef.current && swarmSnapshot.status === 'connected'
+            ? swarmRef.current.broadcastEliteDelta(delta)
+            : false;
+        if (!sent) {
+          await enqueueOutboxDelta(delta);
         }
       }
+      await refreshOfflineStats();
 
       showToast(
         'ok',
-        `Shard #${step}: ${res.evaluatedCount} eval @ ${res.generationsPerSec.toLocaleString()} gen/s${
-          res.throttled ? ' (RAM watermark throttled)' : ''
+        `Shard #${step}: ${res.evaluatedCount} eval @ ${res.generationsPerSec.toLocaleString()} gen/s · checkpointed${
+          res.throttled ? ' (RAM throttled)' : ''
         }.`
       );
     } catch (err: unknown) {
@@ -407,6 +527,54 @@ export default function App() {
     } finally {
       setBurstRunning(false);
     }
+  };
+
+  const handleSendBrainToTTSky = (brain: ColinBrainRecord) => {
+    if (!brain.deskExport.eligible) {
+      showToast('err', `${brain.displayName} blocked: ${brain.deskExport.reason}`);
+      return;
+    }
+    const bundle = buildQuantizedTransferBundle(brain, {
+      sourceDevice: swarmSnapshot.localPeerId,
+    });
+    setActiveTTSkyBundle(bundle);
+    const res = dispatchBrainToTTSkyApp(bundle, { triggerProtocolLink: true });
+
+    // Multi-device tandem auto-sync over Wi-Fi/hotspot or IndexedDB outbox if offline
+    const delta = buildEliteDeltaFromBrain(
+      { ...brain, lineageHash: `${brain.lineageHash}_ttsky_${Date.now().toString(36)}` },
+      swarmSnapshot.localPeerId
+    );
+    const synced =
+      swarmRef.current && swarmSnapshot.status === 'connected'
+        ? swarmRef.current.broadcastEliteDelta(delta)
+        : false;
+    if (!synced) {
+      void enqueueOutboxDelta(delta).then(() => refreshOfflineStats());
+    }
+
+    setActiveTab('ttsky');
+    showToast(
+      'ok',
+      `Sent ${brain.displayName} (${res.payloadBytes.toLocaleString()}B Int8) to TTSky${
+        synced ? ' + peer auto-sync' : ' (queued offline)'
+      }.`
+    );
+  };
+
+  const handleSendBundleToExternalApp = (bundle: TTSkyTransferBundle) => {
+    const matched = deskReadyBrains.find((b) => b.lineageHash === bundle.lineageHash);
+    if (matched && swarmRef.current && swarmSnapshot.status === 'connected') {
+      const delta = buildEliteDeltaFromBrain(
+        { ...matched, lineageHash: `${matched.lineageHash}_ext_${Date.now().toString(36)}` },
+        swarmSnapshot.localPeerId
+      );
+      swarmRef.current.broadcastEliteDelta(delta);
+    }
+    showToast(
+      'ok',
+      `Dispatched ttsky://portal-brain for ${bundle.displayName} (BroadcastChannel + deep-link).`
+    );
   };
 
   const handleBroadcastEliteDelta = () => {
@@ -449,6 +617,7 @@ export default function App() {
         deskReadyCount={deskReadyBrains.length}
         activeDataLabel={activeDataLabel}
         portalMode={portalConfig.mode}
+        capabilityMode={capability.mode}
         onOpenQaDrawer={() => setQaDrawerOpen(true)}
         onOpenPortal={() => {
           setPortalInitialTab('settings');
@@ -460,7 +629,7 @@ export default function App() {
         onLock={() => setLocked(true)}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-4">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-4 cnb-safe-main">
         {toast && (
           <div
             className={`px-4 py-2.5 rounded-lg border text-xs font-mono ${
@@ -498,6 +667,7 @@ export default function App() {
             onChangePoolSize={setPoolSize}
             onOpenFiscalGraph={setFiscalBrain}
             onExportToDesk={handleExportToDesk}
+            onSendToTTSky={handleSendBrainToTTSky}
             memoryBudget={memoryBudget}
             workerTelemetry={workerTelemetry}
             swarm={swarmSnapshot}
@@ -506,6 +676,22 @@ export default function App() {
             onOpenSwarmModal={handleOpenSwarmModal}
             onRunShardBurst={() => void handleRunShardBurst()}
             burstRunning={burstRunning}
+            capability={capability}
+            onCycleCapabilityOverride={handleCycleCapabilityOverride}
+            offlineStats={offlineStats}
+          />
+        )}
+
+        {activeTab === 'ttsky' && (
+          <TTSkyDeskTab
+            deskReadyBrains={deskReadyBrains}
+            activeBundle={activeTTSkyBundle}
+            onSelectBundle={setActiveTTSkyBundle}
+            onSendToExternalApp={handleSendBundleToExternalApp}
+            capability={capability}
+            offlineStats={offlineStats}
+            swarmConnected={swarmSnapshot.status === 'connected'}
+            onShowToast={showToast}
           />
         )}
 
@@ -528,9 +714,9 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-800/80 py-4 px-4 sm:px-6 text-xs text-slate-500">
+      <footer className="border-t border-slate-800/80 py-4 px-4 sm:px-6 text-xs text-slate-500 cnb-safe-footer">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>Colin Trading Desk Pool · &gt;50% Survival · 75–95% Desk Export Band · 2001–2026</span>
+          <span>Colin Network Brainstorm (CNB) · &gt;50% Survival · 75–95% Desk Export Band · 2001–2026</span>
           <span className="font-mono">python3 tests/test_colin_qa.py</span>
         </div>
       </footer>

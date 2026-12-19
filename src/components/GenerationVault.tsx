@@ -4,12 +4,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ExternalLink,
   Search,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import { ColinBrainRecord, HardwareBudget } from '../types';
+import { CapabilityBenchmark } from '../utils/capabilityMode';
 import { MemoryBudget } from '../utils/memoryBudget';
+import { OfflineStoreStats } from '../utils/offlineStore';
 import { SwarmSnapshot } from '../utils/swarmCoordinator';
 import { WakeLockSnapshot } from '../utils/wakeLock';
 import { WorkerPoolTelemetry } from '../utils/workerPool';
@@ -32,6 +35,7 @@ interface GenerationVaultProps {
   onChangePoolSize: (next: number) => void;
   onOpenFiscalGraph: (brain: ColinBrainRecord) => void;
   onExportToDesk: (brain: ColinBrainRecord) => void;
+  onSendToTTSky?: (brain: ColinBrainRecord) => void;
   memoryBudget?: MemoryBudget;
   workerTelemetry?: WorkerPoolTelemetry;
   swarm?: SwarmSnapshot;
@@ -40,6 +44,9 @@ interface GenerationVaultProps {
   onOpenSwarmModal?: () => void;
   onRunShardBurst?: () => void;
   burstRunning?: boolean;
+  capability?: CapabilityBenchmark;
+  onCycleCapabilityOverride?: () => void;
+  offlineStats?: OfflineStoreStats;
 }
 
 const FILTER_OPTIONS: Array<{ id: RosterFilter; label: string }> = [
@@ -61,6 +68,7 @@ export const GenerationVault: React.FC<GenerationVaultProps> = ({
   onChangePoolSize,
   onOpenFiscalGraph,
   onExportToDesk,
+  onSendToTTSky,
   memoryBudget,
   workerTelemetry,
   swarm,
@@ -69,6 +77,9 @@ export const GenerationVault: React.FC<GenerationVaultProps> = ({
   onOpenSwarmModal,
   onRunShardBurst,
   burstRunning = false,
+  capability,
+  onCycleCapabilityOverride,
+  offlineStats,
 }) => {
   const [filter, setFilter] = useState<RosterFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('index_asc');
@@ -141,6 +152,9 @@ export const GenerationVault: React.FC<GenerationVaultProps> = ({
             onOpenSwarmModal={onOpenSwarmModal}
             onRunShardBurst={onRunShardBurst}
             burstRunning={burstRunning}
+            capability={capability}
+            onCycleCapabilityOverride={onCycleCapabilityOverride}
+            offlineStats={offlineStats}
           />
         )}
 
@@ -342,6 +356,17 @@ export const GenerationVault: React.FC<GenerationVaultProps> = ({
                       ? '>95% Suspect'
                       : 'Locked'}
                   </button>
+
+                  {b.deskExport.eligible && onSendToTTSky && (
+                    <button
+                      type="button"
+                      onClick={() => onSendToTTSky(b)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium border border-sky-500/50 bg-sky-950/40 hover:bg-sky-900/50 text-sky-200 flex items-center gap-1.5 transition-colors"
+                      title="Package ttsky-v1.2-colin quantized Int8 bundle and send via ttsky:// deep-link, BroadcastChannel, and tandem swarm sync"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Send Brain to TTSky App
+                    </button>
+                  )}
                 </div>
               </div>
             );

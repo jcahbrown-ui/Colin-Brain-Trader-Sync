@@ -1,9 +1,11 @@
 import React from 'react';
-import { Activity, Code2, Download, Loader2, Lock, MessageSquare, Wifi } from 'lucide-react';
+import { Code2, Download, Loader2, Lock, MessageSquare, Wifi } from 'lucide-react';
 import { HardwareBudget } from '../types';
 import { PortalMode } from '../utils/aiPortal';
+import { CapabilityMode } from '../utils/capabilityMode';
+import { CnbLogo } from './CnbLogo';
 
-export type ActiveTab = 'gate' | 'vault' | 'data';
+export type ActiveTab = 'gate' | 'vault' | 'ttsky' | 'data';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -15,6 +17,7 @@ interface HeaderProps {
   deskReadyCount: number;
   activeDataLabel: string;
   portalMode: PortalMode;
+  capabilityMode?: CapabilityMode;
   onOpenQaDrawer: () => void;
   onOpenPortal: () => void;
   onOpenAssistant: () => void;
@@ -33,6 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
   deskReadyCount,
   activeDataLabel,
   portalMode,
+  capabilityMode = 'cnb',
   onOpenQaDrawer,
   onOpenPortal,
   onOpenAssistant,
@@ -43,26 +47,43 @@ export const Header: React.FC<HeaderProps> = ({
   const navItems: Array<{ id: ActiveTab; label: string }> = [
     { id: 'gate', label: 'Walk-Forward & 2× Gate' },
     { id: 'vault', label: 'Generations Vault' },
+    { id: 'ttsky', label: 'TTSky' },
     { id: 'data', label: 'Historical Data' },
   ];
 
+  const brandSubtitle =
+    capabilityMode === 'trader'
+      ? 'Colin Neural Network Trader'
+      : 'Colin Network Brainstorm';
+
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/95 backdrop-blur-md cnb-safe-header">
       {/* Main row */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0">
-            <Activity className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="flex items-baseline gap-2 min-w-0">
-            <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-100 whitespace-nowrap">COLIN</h1>
-            <span className="text-xs text-slate-400 hidden lg:inline whitespace-nowrap">
-              Trading Desk Console
+          <CnbLogo size={34} className="shrink-0" />
+          <div className="flex flex-col leading-tight min-w-0">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-100 whitespace-nowrap">
+                CNB
+              </h1>
+              <span
+                className={`text-[10px] font-mono px-1.5 py-0.5 rounded border whitespace-nowrap ${
+                  capabilityMode === 'trader'
+                    ? 'border-amber-500/40 bg-amber-950/40 text-amber-300'
+                    : 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300'
+                }`}
+              >
+                {capabilityMode === 'trader' ? 'TRADER' : 'FACTORY'}
+              </span>
+            </div>
+            <span className="text-[11px] text-slate-400 truncate max-w-[170px] sm:max-w-none">
+              {brandSubtitle}
             </span>
           </div>
         </div>
 
-        <nav className="hidden md:flex items-center gap-6 h-full" aria-label="Workspace sections">
+        <nav className="hidden md:flex items-center gap-5 h-full" aria-label="Workspace sections">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -88,8 +109,8 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onDownloadBundle}
             disabled={downloadingBundle}
             className="px-2.5 py-1.5 rounded-lg border border-emerald-500/40 hover:border-emerald-400 bg-emerald-950/40 hover:bg-emerald-900/50 text-xs font-medium text-emerald-300 flex items-center gap-1.5 transition-colors disabled:opacity-60"
-            title="Download portable Colin bundle (.zip)"
-            aria-label="Download portable Colin bundle"
+            title="Download portable CNB bundle (.zip)"
+            aria-label="Download portable CNB bundle"
           >
             {downloadingBundle ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -103,9 +124,10 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onOpenQaDrawer}
             className="px-2.5 py-1.5 rounded-lg border border-slate-800 hover:border-slate-600 bg-slate-900 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors"
             title="Inspect QA tables, regimes, and Python pipeline source"
+            aria-label="Inspect QA and Source"
           >
             <Code2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Inspect QA &amp; Source</span>
+            <span className="hidden lg:inline">Inspect QA &amp; Source</span>
           </button>
           <button
             type="button"
@@ -172,7 +194,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Mobile tab switcher */}
-      <div className="md:hidden border-t border-slate-800/70 px-4 flex gap-5">
+      <div className="md:hidden border-t border-slate-800/70 px-4 flex gap-5 overflow-x-auto cnb-scroll-row">
         {navItems.map((item) => {
           const active = activeTab === item.id;
           return (
@@ -180,7 +202,7 @@ export const Header: React.FC<HeaderProps> = ({
               key={item.id}
               type="button"
               onClick={() => onChangeTab(item.id)}
-              className={`py-2 text-xs font-medium border-b-2 whitespace-nowrap ${
+              className={`py-2 text-xs font-medium border-b-2 whitespace-nowrap shrink-0 ${
                 active ? 'border-emerald-400 text-slate-100' : 'border-transparent text-slate-400'
               }`}
             >

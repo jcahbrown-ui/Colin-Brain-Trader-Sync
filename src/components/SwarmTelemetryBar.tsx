@@ -4,6 +4,7 @@ import {
   BatteryCharging,
   BatteryLow,
   Cpu,
+  Database,
   HardDrive,
   Radio,
   Sun,
@@ -11,7 +12,9 @@ import {
   WifiOff,
   Zap,
 } from 'lucide-react';
+import { CapabilityBenchmark, CapabilityOverride } from '../utils/capabilityMode';
 import { MemoryBudget } from '../utils/memoryBudget';
+import { OfflineStoreStats } from '../utils/offlineStore';
 import { SwarmSnapshot } from '../utils/swarmCoordinator';
 import { WakeLockSnapshot } from '../utils/wakeLock';
 import { WorkerPoolTelemetry } from '../utils/workerPool';
@@ -26,6 +29,9 @@ interface SwarmTelemetryBarProps {
   onRunShardBurst?: () => void;
   burstRunning?: boolean;
   compact?: boolean;
+  capability?: CapabilityBenchmark;
+  onCycleCapabilityOverride?: () => void;
+  offlineStats?: OfflineStoreStats;
 }
 
 export const SwarmTelemetryBar: React.FC<SwarmTelemetryBarProps> = ({
@@ -38,6 +44,9 @@ export const SwarmTelemetryBar: React.FC<SwarmTelemetryBarProps> = ({
   onRunShardBurst,
   burstRunning = false,
   compact = false,
+  capability,
+  onCycleCapabilityOverride,
+  offlineStats,
 }) => {
   const heapPct = Math.min(100, Math.max(2, memoryBudget.heapUtilizationPct));
   const barColor =
@@ -67,15 +76,18 @@ export const SwarmTelemetryBar: React.FC<SwarmTelemetryBarProps> = ({
         : `P2P (${swarm.status})`
       : 'Offline';
 
+  const overrideLabel = (ov: CapabilityOverride) =>
+    ov === 'auto' ? 'Auto' : ov === 'cnb' ? 'CNB' : 'Trader';
+
   return (
     <div
       className={`border border-slate-800/90 bg-slate-900/75 rounded-xl ${
         compact ? 'p-3' : 'p-3.5'
       } space-y-2.5`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-[11px] font-mono tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] font-mono tabular-nums">
         {/* RAM Ceiling vs Active Heap */}
-        <div className="flex items-center gap-2.5 min-w-[200px]">
+        <div className="flex items-center gap-2.5 min-w-[190px]">
           <HardDrive className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <div className="flex-1 space-y-1">
             <div className="flex items-center justify-between gap-2 text-slate-300">
@@ -100,9 +112,28 @@ export const SwarmTelemetryBar: React.FC<SwarmTelemetryBarProps> = ({
           </div>
         </div>
 
+        {/* Adaptive Capability Mode Toggle (CNB Factory vs NN Trader) */}
+        {capability && onCycleCapabilityOverride && (
+          <button
+            type="button"
+            onClick={onCycleCapabilityOverride}
+            className={`px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5 transition-colors ${
+              capability.mode === 'trader'
+                ? 'border-amber-500/50 bg-amber-950/40 text-amber-200'
+                : 'border-emerald-500/40 bg-emerald-950/35 text-emerald-200'
+            }`}
+            title={`${capability.reason} Click to cycle Auto → CNB → Trader.`}
+          >
+            <Cpu className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {capability.shortTitle}
+              <span className="text-slate-400 ml-1">({overrideLabel(capability.override)})</span>
+            </span>
+          </button>
+        )}
+
         {/* Partition Ratio */}
         <div className="flex items-center gap-1.5 text-slate-300">
-          <Cpu className="w-3.5 h-3.5 text-sky-400 shrink-0" />
           <span>
             Local: <strong className="text-slate-100">{swarm.allocation.localPct}%</strong> | Peer:{' '}
             <strong className="text-slate-100">{swarm.allocation.peerPct}%</strong>
@@ -121,6 +152,22 @@ export const SwarmTelemetryBar: React.FC<SwarmTelemetryBarProps> = ({
             </span>
           </span>
         </div>
+
+        {/* IndexedDB Offline Outbox / Checkpoints */}
+        {offlineStats && (
+          <div
+            className="flex items-center gap-1.5 text-slate-300"
+            title={`Offline store: ${offlineStats.backend} (${offlineStats.checkpointCount} checkpoints, ${offlineStats.outboxPendingCount} queued deltas)`}
+          >
+            <Database className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span>
+              CP {offlineStats.checkpointCount}
+              {offlineStats.outboxPendingCount > 0 ? (
+                <span className="text-amber-300 ml-1">· Q:{offlineStats.outboxPendingCount}</span>
+              ) : null}
+            </span>
+          </div>
+        )}
 
         {/* Wake-Lock & Battery */}
         <button
@@ -185,7 +232,7 @@ export const SwarmTelemetryBar: React.FC<SwarmTelemetryBarProps> = ({
             onClick={onRunShardBurst}
             disabled={burstRunning || wakeLock.safetyPaused}
             className="px-2.5 py-1 rounded-lg border border-sky-500/40 bg-sky-950/40 hover:border-sky-400 text-sky-200 inline-flex items-center gap-1.5 disabled:opacity-50"
-            title="Run an off-thread Web Worker evolutionary shard inside RAM ceiling & broadcast elite Int8 delta"
+            title="Run an off-thread Web Worker evolutionary shard inside RAM ceiling & checkpoint to IndexedDB"
           >
             <Zap className="w-3.5 h-3.5" />
             <span>{burstRunning ? 'Running...' : 'Run Shard'}</span>
