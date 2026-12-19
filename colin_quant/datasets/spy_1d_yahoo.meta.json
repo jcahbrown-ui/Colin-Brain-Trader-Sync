@@ -1,0 +1,16 @@
+{
+  "dataset_id": "spy_1d_yahoo",
+  "symbol": "SPY",
+  "interval": "1d",
+  "asset_class": "equities",
+  "source": "yahoo_finance",
+  "spread_source": "estimated_causal_range",
+  "bar_count": 6782,
+  "skipped_rows": 0,
+  "sanitized_count": 0,
+  "start_date": "2000-01-03",
+  "end_date": "2026-12-18",
+  "avg_spread_bps": 6.182,
+  "sha256": "3bd1ef7fc008b45eb84dab6eea383ae7f137ea5a8d0c1379aabdd3061480856b",
+  "csv_path": "colin_quant/datasets/spy_1d_yahoo.csv"
+}

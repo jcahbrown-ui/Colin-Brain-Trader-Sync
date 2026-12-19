@@ -1,0 +1,16 @@
+{
+  "dataset_id": "qqq_1d_yahoo",
+  "symbol": "QQQ",
+  "interval": "1d",
+  "asset_class": "equities",
+  "source": "yahoo_finance",
+  "spread_source": "estimated_causal_range",
+  "bar_count": 6782,
+  "skipped_rows": 0,
+  "sanitized_count": 0,
+  "start_date": "2000-01-03",
+  "end_date": "2026-12-18",
+  "avg_spread_bps": 8.278,
+  "sha256": "e049a7f9094e7408ae816d6ef815406151e574d70ffe98f605381cc37001f097",
+  "csv_path": "/app/applet/colin_quant/datasets/qqq_1d_yahoo.csv"
+}

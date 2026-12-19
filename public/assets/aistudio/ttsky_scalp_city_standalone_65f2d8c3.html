@@ -1,0 +1,1833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TTSky · Scalp City — Multi-Asset AI Desk</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;600;700&display=swap');
+  :root {
+    --bg:#0a0a0f; --panel:#12121a; --panel-deep:#0d0d14; --border:#1e1e2e; --accent:#7c3aed;
+    --green:#22c55e; --red:#ef4444; --text:#e2e8f0; --muted:#64748b;
+    --orange:#f59e0b; --cyan:#22d3ee; --purple:#a78bfa;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',system-ui,sans-serif;min-height:100vh;padding:12px 12px calc(16px + env(safe-area-inset-bottom,0px));overflow-x:hidden;
+    background-image:radial-gradient(ellipse at 12% 18%,rgba(124,58,237,.12) 0%,transparent 50%)}
+  .container{max-width:1420px;margin:0 auto}
+  h1{font-size:1.3rem;font-weight:700;margin-bottom:2px;background:linear-gradient(90deg,#a78bfa,#22d3ee,#22c55e);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .subtitle{color:var(--muted);margin-bottom:10px;font-size:.76rem}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:11px;padding:11px;margin-bottom:11px}
+  .market-switch{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .market-btn{padding:6px 12px;border-radius:18px;font-size:.72rem;background:#1a1a24;border:1px solid var(--border);color:var(--muted);cursor:pointer;user-select:none;touch-action:manipulation}
+  .market-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  button{background:var(--accent);color:#fff;border:none;padding:7px 12px;border-radius:7px;font-weight:600;cursor:pointer;font-family:inherit;font-size:.72rem;transition:opacity .15s;touch-action:manipulation}
+  button:hover{opacity:.9}
+  button.secondary{background:#1e1e2e;border:1px solid var(--border)}
+  button.green{background:var(--green);color:#000}
+  button.red{background:var(--red)}
+  button.cyan{background:var(--cyan);color:#000}
+  button.purple{background:#7c3aed}
+  button.orange{background:var(--orange);color:#000}
+  .main-grid{display:grid;grid-template-columns:1fr 340px;gap:11px}
+  @media(max-width:1050px){.main-grid{grid-template-columns:1fr}.status-panel{position:static}}
+  @media(max-width:600px){button,.market-btn{min-height:36px;padding:8px 12px}}
+  .section-title{font-size:.8rem;font-weight:600;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center}
+  .agents-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin-bottom:8px}
+  .agent{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center;cursor:pointer;transition:all .2s}
+  .agent:hover,.agent.selected{border-color:var(--accent);box-shadow:0 0 8px rgba(124,58,237,.3)}
+  .agent.working{border-color:var(--cyan)}
+  .agent-emoji{font-size:1.1rem}
+  .agent-name{font-weight:600;font-size:.63rem}
+  .agent-status{font-size:.51rem;color:var(--muted);font-family:'JetBrains Mono',monospace}
+  .agent-detail{background:var(--panel-deep);border:1px solid var(--border);border-radius:8px;padding:9px;margin-bottom:10px;font-size:.7rem;min-height:46px}
+  .agent-detail .label{color:var(--muted);font-size:.59rem;margin-bottom:3px}
+  .regime-bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .regime-pill{font-size:.65rem;padding:4px 10px;border-radius:20px;font-family:'JetBrains Mono',monospace;background:#1a1a24;border:1px solid var(--border);color:var(--muted)}
+  .regime-pill.active-trend{background:rgba(34,197,94,.15);color:var(--green);border-color:var(--green)}
+  .regime-pill.active-range{background:rgba(34,211,238,.15);color:var(--cyan);border-color:var(--cyan)}
+  .regime-pill.active-highvol{background:rgba(239,68,68,.15);color:var(--red);border-color:var(--red)}
+  .bots-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;margin-bottom:12px}
+  .bot-card{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:10px}
+  .bot-card.running{border-color:var(--green)}
+  .bot-card.copy-special{border-color:var(--purple)}
+  .bot-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+  .bot-name{font-weight:600;font-size:.75rem}
+  .bot-status-badge{font-size:.52rem;padding:2px 6px;border-radius:12px;font-family:'JetBrains Mono',monospace}
+  .badge-idle{background:#1e1e2e;color:var(--muted)}
+  .badge-running{background:rgba(34,197,94,.15);color:var(--green)}
+  .badge-pending{background:rgba(245,158,11,.15);color:var(--orange)}
+  .bot-params{font-size:.59rem;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:4px}
+  .signal-box{background:var(--panel-deep);border-radius:5px;padding:5px 7px;font-size:.64rem;font-family:'JetBrains Mono',monospace;margin:4px 0;min-height:40px}
+  .bot-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;font-size:.64rem;margin:4px 0;font-family:'JetBrains Mono',monospace}
+  .stat-label{color:var(--muted);display:block;font-size:.51rem}
+  .stat-value{font-weight:600}
+  .stat-value.up{color:var(--green)}
+  .stat-value.down{color:var(--red)}
+  .bot-actions{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
+  .bot-actions button{flex:1;padding:5px;font-size:.63rem;min-width:68px}
+  .status-panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:11px;height:fit-content;position:sticky;top:10px}
+  .balance{font-size:1.2rem;font-weight:700;margin:2px 0;font-family:'JetBrains Mono',monospace}
+  .balance.up{color:var(--green)}.balance.down{color:var(--red)}
+  .log{background:var(--panel-deep);border-radius:6px;padding:8px;height:210px;overflow-y:auto;font-family:'JetBrains Mono',monospace;font-size:.6rem;line-height:1.35}
+  .log-entry{margin-bottom:2px}
+  .log-entry .time{color:var(--muted)}
+  .log-entry.success .msg{color:var(--green)}
+  .log-entry.warn .msg{color:var(--orange)}
+  .log-entry.system .msg{color:var(--cyan)}
+  .log-entry.ai .msg{color:var(--purple)}
+  .price-ticker{font-family:'JetBrains Mono',monospace;font-size:.69rem;color:var(--muted);margin-bottom:6px}
+  .data-note{font-size:.62rem;color:var(--orange);margin-top:5px}
+  .decision-box{background:var(--panel-deep);border:1px solid var(--border);border-radius:7px;padding:9px;margin-top:9px}
+  .decision-box .label{color:var(--muted);font-size:.6rem}
+  .final-decision{font-size:1rem;font-weight:700;margin-top:3px}
+  .final-decision.long{color:var(--green)}
+  .final-decision.short{color:var(--red)}
+  .final-decision.flat{color:var(--muted)}
+  .desk-feed{font-size:.59rem;color:var(--muted);margin-top:5px;line-height:1.35;max-height:68px;overflow-y:auto}
+  .copy-proposal{background:var(--panel-deep);border:1px solid var(--purple);border-radius:8px;padding:10px;margin-top:10px;font-size:.69rem}
+  .copy-proposal .title{color:var(--purple);font-weight:600;margin-bottom:4px}
+  .copy-proposal .detail{color:var(--muted);font-size:.64rem;line-height:1.4}
+  .copy-proposal .actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .heat-bar{height:6px;background:#1a1a24;border-radius:4px;margin-top:6px;overflow:hidden}
+  .heat-fill{height:100%;border-radius:4px;transition:width .4s}
+
+  /* ---- Modular Extensions (Stream, RiskGuard, Brokers, Brain Portal) ---- */
+  .sub-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:11px}
+  @media(max-width:850px){.sub-grid{grid-template-columns:1fr}}
+  .stream-list{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:5px}
+  .stream-row{background:var(--panel-deep);border:1px solid var(--border);border-radius:7px;padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.64rem;font-family:'JetBrains Mono',monospace}
+  .stream-meta{color:var(--muted);font-size:.57rem;margin-top:2px}
+  .tag{display:inline-block;padding:1px 5px;border-radius:4px;font-size:.52rem;font-weight:600;margin-right:4px}
+  .tag-trade{background:rgba(34,197,94,.16);color:var(--green)}
+  .tag-transfer{background:rgba(245,158,11,.16);color:var(--orange)}
+  .tag-public{background:rgba(34,211,238,.16);color:var(--cyan)}
+  .tag-tick{background:rgba(167,139,250,.16);color:var(--purple)}
+  .broker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:6px}
+  .broker-card{background:var(--panel-deep);border:1px solid var(--border);border-radius:7px;padding:7px;font-size:.62rem}
+  .broker-card .name{font-weight:600;margin-bottom:2px}
+  .broker-card .meta{font-family:'JetBrains Mono',monospace;font-size:.55rem;color:var(--muted)}
+  .field-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+  .field-row label{font-size:.6rem;color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:1;min-width:110px}
+  input[type="text"],input[type="number"],input[type="url"]{background:var(--panel-deep);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 7px;font-size:.66rem;font-family:'JetBrains Mono',monospace;width:100%}
+  input:focus{outline:none;border-color:var(--accent)}
+  .modal-backdrop{display:none;position:fixed;inset:0;background:rgba(5,5,10,.78);z-index:1000;align-items:center;justify-content:center;padding:16px}
+  .modal-backdrop.open{display:flex}
+  .modal-card{background:var(--panel);border:1px solid var(--accent);border-radius:11px;max-width:540px;width:100%;padding:14px;font-size:.72rem;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+  .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+  .modal-body{background:var(--panel-deep);border:1px solid var(--border);border-radius:7px;padding:10px;font-family:'JetBrains Mono',monospace;font-size:.64rem;line-height:1.45;white-space:pre-wrap;max-height:55vh;overflow-y:auto}
+  .header-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+  .colin-badge{font-family:'JetBrains Mono',monospace;font-size:.64rem;padding:5px 10px;border-radius:20px;border:1px solid var(--border);background:#141422;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+  .colin-badge.healthy{border-color:var(--green);color:var(--green);background:rgba(34,197,94,.12)}
+  .colin-badge.drift{border-color:var(--orange);color:var(--orange);background:rgba(245,158,11,.12)}
+  .colin-badge.degraded{border-color:var(--red);color:var(--red);background:rgba(239,68,68,.12)}
+  .colin-meta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:6px;background:var(--panel-deep);border:1px solid var(--border);border-radius:7px;padding:8px;margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:.6rem}
+  .colin-meta-grid .k{color:var(--muted);font-size:.52rem;display:block;margin-bottom:2px}
+  select{background:var(--panel-deep);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:.66rem;font-family:'JetBrains Mono',monospace}
+</style>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
+<body>
+<div class="container">
+  <div class="header-row">
+    <h1>⚡ TTSky · Scalp City — Multi-Asset AI Desk</h1>
+    <div class="colin-badge" id="colinHeaderBadge">● Colin: No generation loaded</div>
+  </div>
+  <p class="subtitle">Zero-dependency single-file HTML • Colin Evolutionary Runner • Regime-aware • Portfolio heat • Unified stream • Out-of-band RiskGuard</p>
+
+  <!-- ===================== MARKET & CONTROLS ===================== -->
+  <div class="panel">
+    <div class="market-switch" id="marketSwitch">
+      <div class="market-btn active" data-market="nasdaq">NASDAQ</div>
+      <div class="market-btn" data-market="crypto">Crypto</div>
+      <div class="market-btn" data-market="forex">Forex</div>
+      <div class="market-btn" data-market="commodities">Commodities</div>
+      <div class="market-btn" data-market="international">International</div>
+    </div>
+    <div class="btn-row">
+      <button class="green" onclick="startAllBots()">▶ Start All Bots</button>
+      <button class="red" onclick="stopAllBots()">■ Stop All</button>
+      <button class="cyan" onclick="toggleCopyMode()" id="copyModeBtn">📋 Copy Mode: OFF</button>
+      <button class="purple" onclick="toggleContinuousAgents()" id="agentToggleBtn">⏸ Pause Agents</button>
+      <button class="secondary" onclick="runFullBacktest()">⏪ Backtest</button>
+      <button class="secondary" onclick="emitDemoStreamEvent()">+ Demo Stream Event</button>
+    </div>
+    <div class="data-note" id="marketNote">NASDAQ Composite official history starts 5 Feb 1971.</div>
+  </div>
+
+  <!-- ===================== MAIN GRID ===================== -->
+  <div class="main-grid">
+    <div>
+      <div class="section-title">📡 Market Regime</div>
+      <div class="regime-bar">
+        <div class="regime-pill" id="regimeTrend">TRENDING</div>
+        <div class="regime-pill" id="regimeRange">RANGING</div>
+        <div class="regime-pill" id="regimeHighVol">HIGH VOL</div>
+        <div class="regime-pill" id="regimeInfo">—</div>
+      </div>
+
+      <div class="section-title">🧠 AI Desk Agents (click to inspect)</div>
+      <div class="agents-grid" id="agents"></div>
+      <div class="agent-detail" id="agentDetail">
+        <div class="label">Select an agent to see its current thought</div>
+        <div id="agentThought">—</div>
+      </div>
+
+      <div class="section-title">🤖 Bot Squad</div>
+      <div class="price-ticker" id="priceTicker">Loading...</div>
+      <div class="bots-grid" id="botsGrid"></div>
+
+      <!-- ===================== UNIFIED STREAM & INVESTIGATOR ===================== -->
+      <div class="panel">
+        <div class="section-title">
+          <span>🌊 Unified Stream (tick • wallet_tx • verified public_trade)</span>
+          <button class="secondary" onclick="investigateLatest()">🔍 Investigate Latest</button>
+        </div>
+        <div class="stream-list" id="streamList"></div>
+      </div>
+
+      <!-- ===================== COLIN GENERATION IMPORTER & RUNNER ===================== -->
+      <div class="panel" style="border-color:rgba(34,211,238,.45)">
+        <div class="section-title">
+          <span>🧬 Colin Generation Importer (Inference-Only Python FastAPI Bridge)</span>
+          <span class="colin-badge" id="colinPanelBadge" style="padding:2px 8px;font-size:.56rem">IDLE</span>
+        </div>
+        <div class="field-row">
+          <label>Python FastAPI Runner URL (optional — leave blank for local sandbox inference)
+            <input type="url" id="colinRunnerInput" placeholder="http://127.0.0.1:8008 or https://your-colin-runner.example">
+          </label>
+        </div>
+        <div class="btn-row">
+          <label style="display:inline-flex;align-items:center;gap:5px;background:var(--cyan);color:#000;padding:7px 11px;border-radius:7px;font-weight:600;font-size:.72rem;cursor:pointer">
+            Upload .onnx/.pt + manifest.json
+            <input type="file" id="colinFileInput" multiple accept=".onnx,.pt,.json" style="display:none" onchange="handleColinFileUpload(event)">
+          </label>
+          <button class="secondary" onclick="loadSampleColinGen()">Load Sample Gen-42</button>
+          <button class="green" onclick="runColinInference(true)">Run Colin Signal</button>
+          <button class="red" onclick="unloadColinGen()">Unload</button>
+        </div>
+        <div class="field-row" style="margin-top:8px">
+          <label>Execution Mode
+            <select id="colinModeSelect" onchange="updateColinConfig()">
+              <option value="SHADOW">Paper / Shadow Mode</option>
+              <option value="LIVE">Live Broker Execution</option>
+            </select>
+          </label>
+          <label>Target Broker Adapter
+            <select id="colinBrokerSelect" onchange="updateColinConfig()">
+              <option value="alpaca">Alpaca Markets</option>
+              <option value="ibkr">Interactive Brokers</option>
+              <option value="ig">IG UK</option>
+              <option value="oanda">OANDA UK</option>
+              <option value="coinbase">Coinbase Advanced</option>
+              <option value="kraken">Kraken Spot</option>
+            </select>
+          </label>
+        </div>
+        <div class="colin-meta-grid" id="colinMetaGrid" style="display:none"></div>
+        <div style="font-size:.6rem;font-family:'JetBrains Mono',monospace;color:var(--muted);margin-top:6px" id="colinStatusText">
+          No generation loaded. Upload manifest.json + .onnx/.pt or load Sample Gen-42.
+        </div>
+      </div>
+
+      <!-- ===================== RISKGUARD & EXTERNAL BRAIN ===================== -->
+      <div class="sub-grid">
+        <div class="panel" style="margin-bottom:0">
+          <div class="section-title">🛡️ Out-of-Band RiskGuard</div>
+          <div class="field-row">
+            <label>Max Order Notional ($)
+              <input type="number" id="rgMaxPos" value="5000" min="50" step="100" onchange="updateRiskGuardConfig()">
+            </label>
+            <label>Max Daily Loss ($)
+              <input type="number" id="rgMaxLoss" value="500" min="10" step="50" onchange="updateRiskGuardConfig()">
+            </label>
+          </div>
+          <div style="font-size:.61rem;font-family:'JetBrains Mono',monospace;color:var(--muted);margin-top:6px" id="rgStatus">
+            Gate: OPEN • Daily PnL: $0.00 • Blocked: 0
+          </div>
+          <div class="btn-row">
+            <button class="secondary" onclick="resetRiskGuardDaily()">Reset Daily PnL</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:0">
+          <div class="section-title">🔌 External AI Brain Portal</div>
+          <div class="field-row">
+            <label>Optional JSON Endpoint URL (leave blank for local engine)
+              <input type="url" id="brainUrlInput" placeholder="https://your-server.example/api/ai/investigate">
+            </label>
+          </div>
+          <div class="btn-row">
+            <button class="cyan" onclick="saveBrainUrl()">Save Endpoint</button>
+            <button class="secondary" onclick="testBrainConnection()">Test Handshake</button>
+          </div>
+          <div style="font-size:.6rem;font-family:'JetBrains Mono',monospace;color:var(--muted);margin-top:5px" id="brainStatus">
+            Brain: Local deterministic desk engine
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================== BROKER ADAPTERS (PAPER / DEMO) ===================== -->
+      <div class="panel" style="margin-top:11px">
+        <div class="section-title">🏦 Multi-Broker Paper / Demo Adapters (gated by RiskGuard)</div>
+        <div class="broker-grid" id="brokerGrid"></div>
+      </div>
+    </div>
+
+    <!-- ===================== STICKY STATUS PANEL ===================== -->
+    <div class="status-panel">
+      <div style="font-size:.75rem">Paper Balance</div>
+      <div class="balance" id="balance">$10,000.00</div>
+      <div style="font-size:.67rem;color:var(--muted);margin-bottom:4px" id="marketLabel">NASDAQ</div>
+
+      <div style="font-size:.62rem;color:var(--muted)">Portfolio Heat</div>
+      <div class="heat-bar"><div class="heat-fill" id="heatFill" style="width:0%;background:var(--green)"></div></div>
+      <div style="font-size:.6rem;color:var(--muted);margin-top:2px" id="heatText">0% heat</div>
+
+      <div class="decision-box">
+        <div class="label">CHIEF Live Decision</div>
+        <div class="final-decision flat" id="finalDecision">FLAT</div>
+        <div style="font-size:.63rem;color:var(--muted);margin-top:3px" id="decisionReason">Agents initializing...</div>
+        <div class="desk-feed" id="deskFeed">Waiting for agent feeds...</div>
+      </div>
+
+      <div class="copy-proposal" id="copyProposal" style="display:none">
+        <div class="title">📋 Copy Trader Proposal</div>
+        <div class="detail" id="copyDetail">—</div>
+        <div class="actions">
+          <button class="green" onclick="approveCopyTrade()">Approve (Chief OK)</button>
+          <button class="orange" onclick="forceCopyTrade()">User Override</button>
+          <button class="red" onclick="rejectCopyTrade()">Reject</button>
+        </div>
+      </div>
+
+      <div class="log" id="log" style="margin-top:10px">
+        <div class="log-entry system"><span class="time">[system]</span> <span class="msg">TTSky · Scalp City single-file vanilla desk ready.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== INVESTIGATION MODAL ===================== -->
+<div class="modal-backdrop" id="investigationModal" onclick="if(event.target===this)closeInvestigationModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <strong id="invTitle">AI Investigation Report</strong>
+      <button class="secondary" onclick="closeInvestigationModal()">Close</button>
+    </div>
+    <div class="modal-body" id="invBody">—</div>
+  </div>
+</div>
+
+<script>
+/*
+ * ============================================================================
+ * TTSky · Scalp City — Multi-Asset AI Desk (Single-File Vanilla Edition)
+ * Format matches multi-asset-ai-desk.html: zero frameworks, zero build step.
+ * Any AI or developer can edit agents, botDefs, RiskGuard, or ingestStreamEvent
+ * directly inside this file.
+ * Public inspection/integration handle: window.TTSKY_DESK
+ * ============================================================================
+ */
+
+// ===================== HELPERS =====================
+function escapeHtml(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// ===================== STATE =====================
+var deskState = {
+  bias: "FLAT",
+  confidence: 0.5,
+  riskPct: 1.0,
+  executable: true,
+  regime: "RANGING",
+  atr: null,
+  higherTfTrend: "FLAT",
+  portfolioHeat: 0,
+  feeds: {
+    scan: "Initializing...",
+    social: "Initializing...",
+    crawler: "Initializing...",
+    vet: "Initializing...",
+    size: "Initializing...",
+    fills: "Initializing...",
+    risk: "Initializing...",
+    regime: "Detecting..."
+  }
+};
+
+var continuousAgents = true;
+var agentInterval = null;
+var selectedAgentId = null;
+var copyMode = false;
+
+var copyState = {
+  proposal: null,
+  status: "idle",
+  lastHunt: 0,
+  chiefApproved: false,
+  userOverride: false
+};
+
+var externalBrainUrl = "";
+
+var externalTargets = {
+  crypto: [
+    { type: "whale", name: "Whale 0x7a3f...c21", action: "BUY", asset: "BTC", size: "large", conf: 0.78, note: "Accumulating on dips" },
+    { type: "whale", name: "Smart Money 0xb91...e44", action: "SELL", asset: "ETH", size: "medium", conf: 0.71, note: "Distributing" },
+    { type: "fund", name: "Crypto Fund Alpha", action: "BUY", asset: "SOL", size: "large", conf: 0.74, note: "New position" },
+    { type: "whale", name: "Early VC Wallet", action: "BUY", asset: "BTC", size: "medium", conf: 0.69, note: "Adding on weakness" }
+  ],
+  nasdaq: [
+    { type: "institution", name: "BlackRock 13F", action: "BUY", asset: "AAPL", size: "large", conf: 0.76, note: "Increased stake" },
+    { type: "institution", name: "Bridgewater", action: "SHORT", asset: "TSLA", size: "medium", conf: 0.72, note: "New short" },
+    { type: "institution", name: "Renaissance", action: "BUY", asset: "NVDA", size: "large", conf: 0.81, note: "Heavy accumulation" },
+    { type: "institution", name: "Citadel", action: "SELL", asset: "META", size: "medium", conf: 0.68, note: "Reducing" }
+  ],
+  international: [
+    { type: "institution", name: "SoftBank Vision", action: "BUY", asset: "Global Tech", size: "large", conf: 0.70, note: "Adding" },
+    { type: "fund", name: "Norway SWF", action: "BUY", asset: "EU Banks", size: "medium", conf: 0.67, note: "Rebalancing" }
+  ],
+  commodities: [
+    { type: "institution", name: "Goldman Commodity", action: "BUY", asset: "Gold", size: "large", conf: 0.75, note: "Long gold" },
+    { type: "fund", name: "Macro Fund X", action: "SELL", asset: "Oil", size: "medium", conf: 0.66, note: "Reducing energy" }
+  ],
+  forex: [
+    { type: "institution", name: "Central Bank Flow", action: "BUY", asset: "USD", size: "large", conf: 0.73, note: "USD strength" },
+    { type: "fund", name: "Macro Desk", action: "SELL", asset: "EUR", size: "medium", conf: 0.69, note: "Fading euro" }
+  ]
+};
+
+// ===================== OUT-OF-BAND RISK GUARD =====================
+var RiskGuard = {
+  maxPositionValue: 5000.0,
+  maxDailyLoss: 500.0,
+  dailyPnl: 0.0,
+  blockedCount: 0,
+  approveOrder: function(orderNotionalValue) {
+    if (this.dailyPnl <= -Math.abs(this.maxDailyLoss)) {
+      this.blockedCount++;
+      this.render();
+      return { ok: false, reason: "DAILY_LOSS_LIMIT" };
+    }
+    if (orderNotionalValue > this.maxPositionValue) {
+      this.blockedCount++;
+      this.render();
+      return { ok: false, reason: "MAX_POSITION_EXCEEDED" };
+    }
+    return { ok: true, reason: "APPROVED" };
+  },
+  recordPnl: function(delta) {
+    this.dailyPnl += delta;
+    this.render();
+  },
+  render: function() {
+    var el = document.getElementById("rgStatus");
+    if (!el) return;
+    var halted = this.dailyPnl <= -Math.abs(this.maxDailyLoss);
+    el.textContent = "Gate: " + (halted ? "HALTED" : "OPEN") +
+      " • Daily PnL: " + (this.dailyPnl >= 0 ? "+" : "") + "$" + this.dailyPnl.toFixed(2) +
+      " • Blocked: " + this.blockedCount;
+    el.style.color = halted ? "var(--red)" : "var(--muted)";
+  }
+};
+
+function updateRiskGuardConfig() {
+  var maxPos = parseFloat(document.getElementById("rgMaxPos").value);
+  var maxLoss = parseFloat(document.getElementById("rgMaxLoss").value);
+  if (!isNaN(maxPos) && maxPos > 0) RiskGuard.maxPositionValue = maxPos;
+  if (!isNaN(maxLoss) && maxLoss > 0) RiskGuard.maxDailyLoss = maxLoss;
+  RiskGuard.render();
+  log("RiskGuard updated: maxNotional=$" + RiskGuard.maxPositionValue + ", maxDailyLoss=$" + RiskGuard.maxDailyLoss, "system");
+}
+
+function resetRiskGuardDaily() {
+  RiskGuard.dailyPnl = 0.0;
+  RiskGuard.blockedCount = 0;
+  RiskGuard.render();
+  log("RiskGuard daily PnL & block counter reset", "system");
+}
+
+// ===================== MULTI-BROKER ADAPTERS =====================
+var brokerAdapters = [
+  { id: "ibkr", name: "Interactive Brokers", mode: "PAPER", host: "127.0.0.1:4002", asset: "Equities / FX" },
+  { id: "alpaca", name: "Alpaca Markets", mode: "PAPER", host: "paper-api.alpaca.markets", asset: "US Equities" },
+  { id: "ig", name: "IG UK", mode: "DEMO", host: "demo-api.ig.com", asset: "Indices / CFD" },
+  { id: "oanda", name: "OANDA UK", mode: "DEMO", host: "api-fxpractice.oanda.com", asset: "Forex" },
+  { id: "coinbase", name: "Coinbase Advanced", mode: "PAPER", host: "RESTClient", asset: "Crypto Spot" },
+  { id: "kraken", name: "Kraken Spot", mode: "PAPER", host: "ccxt.kraken", asset: "Crypto Spot" }
+];
+
+function renderBrokers() {
+  var html = "";
+  for (var i = 0; i < brokerAdapters.length; i++) {
+    var b = brokerAdapters[i];
+    html += '<div class="broker-card">' +
+      '<div class="name">' + escapeHtml(b.name) + '</div>' +
+      '<div class="meta">' + escapeHtml(b.mode) + ' • ' + escapeHtml(b.asset) + '</div>' +
+      '<div class="meta" style="color:var(--green)">RiskGuard gated</div>' +
+      '</div>';
+  }
+  document.getElementById("brokerGrid").innerHTML = html;
+}
+
+// ===================== UNIFIED STREAM ENGINE =====================
+var streamEvents = [];
+
+/**
+ * Ingest a unified event into the desk.
+ * Supported types: "tick", "candles", "wallet_tx" (TRADE vs TRANSFER), "public_trade" (verified===true only)
+ */
+function ingestStreamEvent(evt) {
+  if (!evt || !evt.type) return false;
+  if (evt.type === "public_trade" && evt.verified !== true) {
+    log("Rejected unverified public_trade event", "warn");
+    return false;
+  }
+  if (evt.type === "wallet_tx") {
+    evt.txKind = (evt.txKind === "TRANSFER") ? "TRANSFER" : "TRADE";
+  }
+  if (evt.type === "tick" && typeof evt.price === "number" && evt.price > 0) {
+    prices.push(evt.price);
+    highs.push(Math.max(evt.price, evt.high || evt.price));
+    lows.push(Math.min(evt.price, evt.low || evt.price));
+    if (prices.length > 340) { prices.shift(); highs.shift(); lows.shift(); }
+  }
+  if (evt.type === "candles" && Array.isArray(evt.bars)) {
+    for (var i = 0; i < evt.bars.length; i++) {
+      var bar = evt.bars[i];
+      if (typeof bar.c === "number") {
+        prices.push(bar.c);
+        highs.push(typeof bar.h === "number" ? bar.h : bar.c);
+        lows.push(typeof bar.l === "number" ? bar.l : bar.c);
+      }
+    }
+    while (prices.length > 340) { prices.shift(); highs.shift(); lows.shift(); }
+  }
+
+  evt.id = evt.id || ("evt_" + Date.now() + "_" + Math.floor(Math.random() * 1000));
+  evt.ts = evt.ts || new Date().toLocaleTimeString("en-US", { hour12: false });
+  streamEvents.unshift(evt);
+  if (streamEvents.length > 20) streamEvents.pop();
+  renderStream();
+  return true;
+}
+
+function renderStream() {
+  var html = "";
+  for (var i = 0; i < streamEvents.length; i++) {
+    var e = streamEvents[i];
+    var tagCls = "tag-tick";
+    var label = e.type.toUpperCase();
+    if (e.type === "wallet_tx") {
+      tagCls = e.txKind === "TRANSFER" ? "tag-transfer" : "tag-trade";
+      label = e.txKind;
+    } else if (e.type === "public_trade") {
+      tagCls = "tag-public";
+      label = "VERIFIED 13F";
+    }
+    var summary = e.summary || ((e.symbol || marketConfigs[currentMarket].name) + " " + (e.action || "") + " " + (e.size || ""));
+    html += '<div class="stream-row">' +
+      '<div>' +
+      '<div><span class="tag ' + tagCls + '">' + escapeHtml(label) + '</span><strong>' + escapeHtml(summary) + '</strong></div>' +
+      '<div class="stream-meta">' + escapeHtml(e.ts) + ' • ' + escapeHtml(e.venue || e.source || "feed") + '</div>' +
+      '</div>' +
+      '<button class="secondary" onclick="investigateEvent(\'' + escapeHtml(e.id) + '\')">Analyze</button>' +
+      '</div>';
+  }
+  document.getElementById("streamList").innerHTML = html || '<div class="stream-meta">No stream events yet.</div>';
+}
+
+function emitDemoStreamEvent() {
+  var pool = externalTargets[currentMarket] || externalTargets.nasdaq;
+  var t = pool[Math.floor(Math.random() * pool.length)];
+  var roll = Math.random();
+  if (roll < 0.35) {
+    ingestStreamEvent({
+      type: "wallet_tx",
+      txKind: "TRANSFER",
+      symbol: t.asset,
+      source: t.name,
+      venue: "On-Chain Vault",
+      summary: t.asset + " cold-wallet TRANSFER (" + t.size + ")",
+      note: "Wallet transfer — NOT a directional trade signal."
+    });
+  } else if (roll < 0.7) {
+    ingestStreamEvent({
+      type: "wallet_tx",
+      txKind: "TRADE",
+      symbol: t.asset,
+      action: t.action,
+      size: t.size,
+      source: t.name,
+      venue: "DEX / Spot",
+      summary: t.name + " " + t.action + " " + t.asset + " (" + t.size + ")",
+      note: t.note
+    });
+  } else {
+    ingestStreamEvent({
+      type: "public_trade",
+      verified: true,
+      symbol: t.asset,
+      action: t.action,
+      size: t.size,
+      source: t.name,
+      venue: "Verified Filing",
+      summary: t.name + " disclosed " + t.action + " " + t.asset,
+      note: t.note
+    });
+  }
+}
+
+// ===================== INDICATORS =====================
+function ema(data, period) {
+  if (!data || data.length < period) return null;
+  var k = 2 / (period + 1);
+  var e = 0;
+  for (var i = 0; i < period; i++) e += data[i];
+  e /= period;
+  for (var j = period; j < data.length; j++) e = data[j] * k + e * (1 - k);
+  return e;
+}
+
+function sma(data, period) {
+  if (!data || data.length < period) return null;
+  var sum = 0;
+  for (var i = data.length - period; i < data.length; i++) sum += data[i];
+  return sum / period;
+}
+
+function rsiWilder(closes, period) {
+  period = period || 14;
+  if (!closes || closes.length < period + 1) return null;
+  var avgGain = 0, avgLoss = 0;
+  for (var i = 1; i <= period; i++) {
+    var d = closes[i] - closes[i - 1];
+    if (d >= 0) avgGain += d; else avgLoss -= d;
+  }
+  avgGain /= period;
+  avgLoss /= period;
+  for (var j = period + 1; j < closes.length; j++) {
+    var dd = closes[j] - closes[j - 1];
+    avgGain = (avgGain * (period - 1) + (dd > 0 ? dd : 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + (dd < 0 ? -dd : 0)) / period;
+  }
+  if (avgLoss === 0) return 100;
+  return 100 - (100 / (1 + avgGain / avgLoss));
+}
+
+function atr(highs, lows, closes, period) {
+  period = period || 14;
+  if (!closes || closes.length < period + 1) return null;
+  var trs = [];
+  for (var i = 1; i < closes.length; i++) {
+    trs.push(Math.max(highs[i] - lows[i], Math.abs(highs[i] - closes[i - 1]), Math.abs(lows[i] - closes[i - 1])));
+  }
+  var atrVal = 0;
+  for (var j = 0; j < period; j++) atrVal += trs[j];
+  atrVal /= period;
+  for (var k = period; k < trs.length; k++) atrVal = (atrVal * (period - 1) + trs[k]) / period;
+  return atrVal;
+}
+
+function bollinger(closes, period, mult) {
+  period = period || 20;
+  mult = mult || 2;
+  if (!closes || closes.length < period) return null;
+  var mid = sma(closes, period);
+  var slice = closes.slice(-period);
+  var variance = 0;
+  for (var i = 0; i < slice.length; i++) variance += Math.pow(slice[i] - mid, 2);
+  var std = Math.sqrt(variance / period);
+  return { mid: mid, upper: mid + mult * std, lower: mid - mult * std, width: (2 * mult * std) / mid };
+}
+
+function detectRegime(closes, highs, lows) {
+  if (!closes || closes.length < 50) return { regime: "RANGING", strength: 0.5, higherTf: "FLAT", atr: null, atrRatio: 1 };
+
+  var atrNow = atr(highs, lows, closes, 14);
+  var atrPrev = atr(highs.slice(0, -20), lows.slice(0, -20), closes.slice(0, -20), 14);
+  var atrRatio = (atrPrev && atrPrev > 0) ? atrNow / atrPrev : 1;
+
+  var ema20 = ema(closes, 20);
+  var ema50 = ema(closes, 50);
+  var price = closes[closes.length - 1];
+
+  var slope = 0;
+  if (closes.length >= 30) {
+    slope = (closes[closes.length - 1] - closes[closes.length - 30]) / closes[closes.length - 30];
+  }
+
+  var bb = bollinger(closes, 20, 2);
+  var bbWidth = bb ? bb.width : 0.04;
+
+  var higherTf = "FLAT";
+  if (ema20 && ema50) {
+    if (ema20 > ema50 * 1.002 && price > ema20) higherTf = "LONG";
+    else if (ema20 < ema50 * 0.998 && price < ema20) higherTf = "SHORT";
+  }
+
+  var regime = "RANGING";
+  var strength = 0.5;
+
+  if (atrRatio > 1.45 || bbWidth > 0.07) {
+    regime = "HIGH_VOL";
+    strength = Math.min(0.95, 0.6 + (atrRatio - 1) * 0.3);
+  } else if (Math.abs(slope) > 0.04 && ((slope > 0 && higherTf === "LONG") || (slope < 0 && higherTf === "SHORT"))) {
+    regime = "TRENDING";
+    strength = Math.min(0.9, 0.55 + Math.abs(slope) * 4);
+  } else {
+    regime = "RANGING";
+    strength = 0.55 + (1 - Math.min(bbWidth / 0.06, 1)) * 0.3;
+  }
+
+  return { regime: regime, strength: strength, higherTf: higherTf, atr: atrNow, atrRatio: atrRatio };
+}
+
+// ===================== AGENTS =====================
+var agents = {
+  scan: {
+    name: "SCAN", emoji: "📡",
+    run: function() {
+      if (deskState.regime === "HIGH_VOL") {
+        deskState.feeds.scan = "High volatility regime active";
+        return { weight: 0.05, direction: "FLAT" };
+      }
+      if (Math.random() > 0.78) {
+        deskState.feeds.scan = "Volume spike detected";
+        return { weight: 0.22, direction: deskState.higherTfTrend === "SHORT" ? "SHORT" : "LONG" };
+      }
+      deskState.feeds.scan = "Normal market activity";
+      return { weight: 0.05, direction: "FLAT" };
+    }
+  },
+  social: {
+    name: "SOCIAL", emoji: "💬",
+    run: function() {
+      var r = Math.random();
+      if (r > 0.72) {
+        deskState.feeds.social = "Bullish sentiment rising";
+        return { weight: 0.28, direction: "LONG" };
+      }
+      if (r < 0.28) {
+        deskState.feeds.social = "Fear increasing";
+        return { weight: 0.28, direction: "SHORT" };
+      }
+      deskState.feeds.social = "Sentiment neutral";
+      return { weight: 0.08, direction: "FLAT" };
+    }
+  },
+  crawler: {
+    name: "CRAWLER", emoji: "🕷️",
+    run: function() {
+      if (deskState.higherTfTrend === "LONG") {
+        deskState.feeds.crawler = "Higher TF uptrend + structure";
+        return { weight: 0.25, direction: "LONG" };
+      }
+      if (deskState.higherTfTrend === "SHORT") {
+        deskState.feeds.crawler = "Higher TF downtrend + structure";
+        return { weight: 0.25, direction: "SHORT" };
+      }
+      deskState.feeds.crawler = "Range-bound structure";
+      return { weight: 0.1, direction: "FLAT" };
+    }
+  },
+  vet: {
+    name: "VET", emoji: "🧠",
+    run: function() {
+      var pass = true;
+      if (deskState.regime === "HIGH_VOL" && deskState.confidence < 0.7) pass = false;
+      if (Math.random() < 0.18) pass = false;
+      deskState.feeds.vet = pass ? "Thesis acceptable for regime" : "Logical / regime concern";
+      return { weight: pass ? 0.15 : -0.4, direction: "FLAT" };
+    }
+  },
+  size: {
+    name: "SIZE", emoji: "📏",
+    run: function() {
+      var base = 1.0;
+      if (deskState.regime === "HIGH_VOL") base = 0.55;
+      else if (deskState.regime === "TRENDING") base = 1.15;
+      else base = 0.9;
+      if (deskState.portfolioHeat > 0.65) base *= 0.6;
+      else if (deskState.portfolioHeat > 0.4) base *= 0.8;
+      deskState.riskPct = parseFloat((base * (0.7 + Math.random() * 0.5)).toFixed(2));
+      deskState.feeds.size = "Vol-targeted risk " + deskState.riskPct + "% (regime: " + deskState.regime + ")";
+      return { weight: 0.05, direction: "FLAT" };
+    }
+  },
+  fills: {
+    name: "FILLS", emoji: "⚡",
+    run: function() {
+      var good = deskState.regime !== "HIGH_VOL" || Math.random() > 0.4;
+      if (Math.random() < 0.2) good = false;
+      deskState.executable = good;
+      deskState.feeds.fills = good ? "Execution conditions clean" : "Spread / liquidity caution";
+      return { weight: good ? 0.1 : -0.3, direction: "FLAT" };
+    }
+  },
+  risk: {
+    name: "RISK", emoji: "🛡️",
+    run: function() {
+      var allow = true;
+      if (deskState.portfolioHeat > 0.75) allow = false;
+      if (deskState.regime === "HIGH_VOL" && deskState.portfolioHeat > 0.45) allow = false;
+      if (RiskGuard.dailyPnl <= -Math.abs(RiskGuard.maxDailyLoss)) allow = false;
+      if (Math.random() < 0.12) allow = false;
+      deskState.feeds.risk = allow ? "Risk parameters OK" : "Risk veto — heat / regime / daily loss";
+      return { weight: allow ? 0.1 : -0.55, direction: "FLAT" };
+    }
+  }
+};
+
+function updateRegimeUI(atrRatio) {
+  document.getElementById("regimeTrend").className = "regime-pill" + (deskState.regime === "TRENDING" ? " active-trend" : "");
+  document.getElementById("regimeRange").className = "regime-pill" + (deskState.regime === "RANGING" ? " active-range" : "");
+  document.getElementById("regimeHighVol").className = "regime-pill" + (deskState.regime === "HIGH_VOL" ? " active-highvol" : "");
+  document.getElementById("regimeInfo").textContent = "HTF: " + deskState.higherTfTrend +
+    " | ATR ratio: " + (typeof atrRatio === "number" ? atrRatio.toFixed(2) : "—");
+}
+
+function updateHeatUI() {
+  var heat = deskState.portfolioHeat;
+  var fill = document.getElementById("heatFill");
+  fill.style.width = Math.min(100, heat * 100) + "%";
+  if (heat > 0.7) fill.style.background = "var(--red)";
+  else if (heat > 0.4) fill.style.background = "var(--orange)";
+  else fill.style.background = "var(--green)";
+  document.getElementById("heatText").textContent = (heat * 100).toFixed(0) + "% heat" + (heat > 0.65 ? " — reducing size" : "");
+}
+
+function calcPortfolioHeat() {
+  var openCount = 0;
+  var sameSide = 0;
+  var side = null;
+  for (var id in bots) {
+    if (bots[id].position) {
+      openCount++;
+      if (!side) side = bots[id].position.side;
+      else if (bots[id].position.side === side) sameSide++;
+    }
+  }
+  var heat = Math.min(1, openCount * 0.18 + sameSide * 0.12);
+  if (deskState.regime === "HIGH_VOL") heat = Math.min(1, heat * 1.35);
+  deskState.portfolioHeat = heat;
+  updateHeatUI();
+}
+
+function chiefUpdate() {
+  if (prices.length > 60) {
+    var reg = detectRegime(prices, highs, lows);
+    deskState.regime = reg.regime;
+    deskState.higherTfTrend = reg.higherTf;
+    deskState.atr = reg.atr;
+    deskState.feeds.regime = reg.regime + " (strength " + (reg.strength * 100).toFixed(0) + "%)";
+    updateRegimeUI(reg.atrRatio);
+  }
+
+  calcPortfolioHeat();
+
+  var longScore = 0;
+  var shortScore = 0;
+  for (var id in agents) {
+    var result = agents[id].run();
+    if (result.direction === "LONG") longScore += result.weight;
+    if (result.direction === "SHORT") shortScore += result.weight;
+    if (result.weight < 0) {
+      longScore += result.weight;
+      shortScore += result.weight;
+    }
+  }
+
+  if (deskState.regime === "TRENDING" && deskState.higherTfTrend === "LONG") longScore += 0.15;
+  if (deskState.regime === "TRENDING" && deskState.higherTfTrend === "SHORT") shortScore += 0.15;
+  if (deskState.regime === "HIGH_VOL") { longScore *= 0.7; shortScore *= 0.7; }
+  if (!deskState.executable) { longScore *= 0.4; shortScore *= 0.4; }
+
+  var decision = "FLAT";
+  var confidence = 0.5;
+  if (longScore > shortScore + 0.22) {
+    decision = "LONG";
+    confidence = Math.min(0.93, 0.55 + longScore);
+  } else if (shortScore > longScore + 0.22) {
+    decision = "SHORT";
+    confidence = Math.min(0.93, 0.55 + shortScore);
+  }
+
+  deskState.bias = decision;
+  deskState.confidence = confidence;
+
+  var el = document.getElementById("finalDecision");
+  el.textContent = decision;
+  el.className = "final-decision " + decision.toLowerCase();
+  document.getElementById("decisionReason").textContent =
+    "Conf: " + (confidence * 100).toFixed(0) + "% | Risk: " + deskState.riskPct + "% | " +
+    deskState.regime + " | " + (deskState.executable ? "Executable" : "Caution");
+
+  var feedText = "";
+  for (var k in deskState.feeds) {
+    feedText += k.toUpperCase() + ": " + deskState.feeds[k] + " • ";
+  }
+  document.getElementById("deskFeed").textContent = feedText;
+
+  for (var aid in agents) {
+    var card = document.getElementById("agent-" + aid);
+    if (card) {
+      card.classList.add("working");
+      (function(c) { setTimeout(function() { c.classList.remove("working"); }, 450); })(card);
+    }
+  }
+
+  if (selectedAgentId) showAgentDetail(selectedAgentId);
+  if (copyMode && bots.copy && bots.copy.status === "running") copyTraderHunt();
+}
+
+function startContinuousAgents() {
+  if (agentInterval) clearInterval(agentInterval);
+  continuousAgents = true;
+  document.getElementById("agentToggleBtn").textContent = "⏸ Pause Agents";
+  log("Continuous agents + regime engine started", "system");
+  chiefUpdate();
+  agentInterval = setInterval(function() {
+    if (continuousAgents) chiefUpdate();
+  }, 4800);
+}
+
+function toggleContinuousAgents() {
+  continuousAgents = !continuousAgents;
+  document.getElementById("agentToggleBtn").textContent = continuousAgents ? "⏸ Pause Agents" : "▶ Resume Agents";
+  log(continuousAgents ? "Agents resumed" : "Agents paused", "system");
+  if (continuousAgents) {
+    startContinuousAgents();
+  } else if (agentInterval) {
+    clearInterval(agentInterval);
+    agentInterval = null;
+  }
+}
+
+function showAgentDetail(id) {
+  selectedAgentId = id;
+  var all = document.querySelectorAll(".agent");
+  for (var i = 0; i < all.length; i++) all[i].classList.remove("selected");
+  var card = document.getElementById("agent-" + id);
+  if (card) card.classList.add("selected");
+  var name = agents[id] ? agents[id].name : (id === "regime" ? "REGIME" : "CHIEF");
+  var thought = (id === "chief")
+    ? ("Bias " + deskState.bias + " @ " + (deskState.confidence * 100).toFixed(0) + "% conf | Risk " + deskState.riskPct + "% | Regime " + deskState.regime)
+    : (deskState.feeds[id] || deskState.feeds.regime || "No data yet");
+  document.getElementById("agentThought").innerHTML = "<strong>" + escapeHtml(name) + "</strong>: " + escapeHtml(thought);
+}
+
+// ===================== EXTERNAL AI BRAIN HOOK =====================
+function isValidHttpUrl(value) {
+  try {
+    var parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch (e) {
+    return false;
+  }
+}
+
+function saveBrainUrl() {
+  var val = document.getElementById("brainUrlInput").value.trim();
+  if (val && !isValidHttpUrl(val)) {
+    document.getElementById("brainStatus").textContent = "Invalid URL — must start with http:// or https://";
+    log("Rejected invalid brain URL (use http:// or https://)", "warn");
+    return;
+  }
+  externalBrainUrl = val;
+  window.TTSKY_BRAIN_URL = externalBrainUrl;
+  document.getElementById("brainStatus").textContent = externalBrainUrl
+    ? ("Brain: External -> " + externalBrainUrl)
+    : "Brain: Local deterministic desk engine";
+  log(externalBrainUrl ? ("External AI brain set to " + externalBrainUrl) : "Reverted to local desk engine", "system");
+}
+
+function testBrainConnection() {
+  var statusEl = document.getElementById("brainStatus");
+  var inputVal = document.getElementById("brainUrlInput").value.trim();
+  if (inputVal && inputVal !== externalBrainUrl) {
+    if (!isValidHttpUrl(inputVal)) {
+      statusEl.textContent = "Invalid URL — must start with http:// or https://";
+      log("Rejected invalid brain URL", "warn");
+      return;
+    }
+    externalBrainUrl = inputVal;
+    window.TTSKY_BRAIN_URL = externalBrainUrl;
+  }
+  if (!externalBrainUrl) {
+    statusEl.textContent = "Brain: Local deterministic desk engine (ready)";
+    log("Local AI desk handshake OK", "success");
+    return;
+  }
+  statusEl.textContent = "Testing handshake...";
+  var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  var timer = controller ? setTimeout(function() { controller.abort(); }, 5000) : null;
+  fetch(externalBrainUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "handshake", market: currentMarket, ts: Date.now() }),
+    signal: controller ? controller.signal : undefined
+  })
+    .then(function(res) {
+      if (timer) clearTimeout(timer);
+      return res.ok ? res.text() : Promise.reject(new Error("HTTP " + res.status));
+    })
+    .then(function() {
+      statusEl.textContent = "Brain: Connected (" + externalBrainUrl + ")";
+      log("External AI brain handshake succeeded", "success");
+    })
+    .catch(function(err) {
+      if (timer) clearTimeout(timer);
+      statusEl.textContent = "Brain: Unreachable (" + err.message + ") — local fallback active";
+      log("External brain handshake failed: " + err.message, "warn");
+    });
+}
+
+function investigateLatest() {
+  if (streamEvents.length === 0) emitDemoStreamEvent();
+  investigateEvent(streamEvents[0].id);
+}
+
+function investigateEvent(id) {
+  var evt = null;
+  for (var i = 0; i < streamEvents.length; i++) {
+    if (streamEvents[i].id === id) { evt = streamEvents[i]; break; }
+  }
+  if (!evt) return;
+
+  document.getElementById("invTitle").textContent = "AI Investigation • " + (evt.symbol || marketConfigs[currentMarket].name);
+  document.getElementById("invBody").textContent = "Running forensic check...";
+  document.getElementById("investigationModal").classList.add("open");
+
+  if (externalBrainUrl) {
+    fetch(externalBrainUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event: evt, market: currentMarket, deskState: deskState })
+    })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        document.getElementById("invBody").textContent = JSON.stringify(data, null, 2);
+      })
+      .catch(function() {
+        document.getElementById("invBody").textContent = buildLocalInvestigation(evt) + "\n\n[Note: External brain unreachable — used local desk fallback]";
+      });
+    return;
+  }
+  document.getElementById("invBody").textContent = buildLocalInvestigation(evt);
+}
+
+function buildLocalInvestigation(evt) {
+  var isTransfer = evt.type === "wallet_tx" && evt.txKind === "TRANSFER";
+  var verdict = isTransfer
+    ? "NON-DIRECTIONAL (WALLET TRANSFER) — Do NOT treat as trade entry."
+    : (deskState.regime === "HIGH_VOL"
+      ? "CAUTION — HIGH_VOL regime. Half size or await confirmation."
+      : ("ALIGNED WITH DESK BIAS: " + deskState.bias + " (" + (deskState.confidence * 100).toFixed(0) + "% conf)"));
+  return [
+    "Event ID   : " + evt.id,
+    "Type       : " + evt.type + (evt.txKind ? (" (" + evt.txKind + ")") : ""),
+    "Source     : " + (evt.source || "stream"),
+    "Venue      : " + (evt.venue || "feed"),
+    "Market     : " + marketConfigs[currentMarket].name,
+    "Regime     : " + deskState.regime + " (HTF: " + deskState.higherTfTrend + ")",
+    "Heat       : " + (deskState.portfolioHeat * 100).toFixed(0) + "%",
+    "RiskGuard  : Max $" + RiskGuard.maxPositionValue + " | Daily PnL $" + RiskGuard.dailyPnl.toFixed(2),
+    "----------------------------------------",
+    "CHIEF Note : " + verdict,
+    "Detail     : " + (evt.note || evt.summary || "—")
+  ].join("\n");
+}
+
+function closeInvestigationModal() {
+  document.getElementById("investigationModal").classList.remove("open");
+}
+
+// ===================== COPY TRADER =====================
+function copyTraderHunt() {
+  var now = Date.now();
+  if (now - copyState.lastHunt < 14000 + Math.random() * 7000) return;
+  if (copyState.status === "pending_approval") return;
+
+  copyState.lastHunt = now;
+  copyState.status = "hunting";
+  log("📋 Copy Trader: Hunting external wallets / institutions...", "ai");
+
+  var pool = externalTargets[currentMarket] || externalTargets.nasdaq;
+  if (Math.random() > 0.52) {
+    copyState.status = "idle";
+    bots.copy.lastSignal = "FLAT";
+    bots.copy.lastReason = "No strong external signal";
+    renderBots();
+    return;
+  }
+
+  var target = pool[Math.floor(Math.random() * pool.length)];
+  var ownConfidence = target.conf * (0.85 + Math.random() * 0.18);
+
+  if (deskState.regime === "HIGH_VOL" && ownConfidence < 0.8) {
+    log("📋 Copy Trader: Found signal but HIGH_VOL regime + conf " + (ownConfidence * 100).toFixed(0) + "%. Skipped.", "warn");
+    bots.copy.lastSignal = "FLAT";
+    bots.copy.lastReason = "Skipped — high vol";
+    copyState.status = "idle";
+    renderBots();
+    return;
+  }
+
+  copyState.proposal = {
+    target: target,
+    ownConfidence: ownConfidence,
+    side: (target.action === "BUY" || target.action === "LONG") ? "LONG" : "SHORT",
+    asset: target.asset,
+    reason: target.type.toUpperCase() + " " + target.name + " → " + target.action + " " + target.asset
+  };
+  copyState.status = "pending_approval";
+  bots.copy.lastSignal = "PENDING";
+  bots.copy.lastReason = "Awaiting Chief / User";
+
+  document.getElementById("copyProposal").style.display = "block";
+  document.getElementById("copyDetail").innerHTML =
+    "<strong>" + escapeHtml(target.type.toUpperCase()) + "</strong>: " + escapeHtml(target.name) + "<br>" +
+    "Action: <strong>" + escapeHtml(target.action + " " + target.asset) + "</strong><br>" +
+    "Size: " + escapeHtml(target.size) + " | Own conf: " + (ownConfidence * 100).toFixed(0) + "%<br>" +
+    "Regime: " + escapeHtml(deskState.regime) + " | Chief conf: " + (deskState.confidence * 100).toFixed(0) + "%";
+
+  log("📋 Copy Trader found external signal → requesting approval", "ai");
+  renderBots();
+}
+
+function approveCopyTrade() {
+  if (!copyState.proposal) return;
+  var chiefOk = deskState.confidence >= 0.60 ||
+    (deskState.bias === copyState.proposal.side && deskState.confidence >= 0.52);
+  if (!chiefOk) {
+    log("👑 CHIEF: Confidence too low. Use User Override if you still want it.", "warn");
+    return;
+  }
+  copyState.chiefApproved = true;
+  executeCopyTrade();
+}
+
+function forceCopyTrade() {
+  if (!copyState.proposal) return;
+  copyState.userOverride = true;
+  log("👤 USER OVERRIDE: Forcing Copy Trader", "system");
+  executeCopyTrade();
+}
+
+function rejectCopyTrade() {
+  if (!copyState.proposal) return;
+  log("📋 Proposal rejected", "warn");
+  clearCopyProposal();
+}
+
+function executeCopyTrade() {
+  if (!copyState.proposal) return;
+  var p = copyState.proposal;
+  if (p.ownConfidence < 0.55 && !copyState.userOverride) {
+    log("📋 Copy Trader refuses: own confidence too low", "warn");
+    clearCopyProposal();
+    return;
+  }
+  var bot = bots.copy;
+  bot.lastSignal = p.side;
+  bot.lastReason = p.reason.substring(0, 40);
+  if (!bot.position) {
+    var riskAmt = balance * (bot.riskPct * (deskState.riskPct / 1.0));
+    if (deskState.portfolioHeat > 0.5) riskAmt *= 0.7;
+    var notional = Math.min(RiskGuard.maxPositionValue, riskAmt / 0.006);
+    var gate = RiskGuard.approveOrder(notional);
+    if (!gate.ok) {
+      log("🛡️ RiskGuard BLOCKED Copy Trader (" + gate.reason + ")", "warn");
+      clearCopyProposal();
+      return;
+    }
+    bot.position = { side: p.side, entry: prices[prices.length - 1], size: notional };
+    log("📋 Copy Trader OPENED " + p.side + " on " + p.asset + " | " + p.target.name, "success");
+  }
+  clearCopyProposal();
+  renderBots();
+}
+
+function clearCopyProposal() {
+  copyState.proposal = null;
+  copyState.status = "idle";
+  copyState.chiefApproved = false;
+  copyState.userOverride = false;
+  document.getElementById("copyProposal").style.display = "none";
+  if (bots.copy && bots.copy.lastSignal === "PENDING") {
+    bots.copy.lastSignal = "FLAT";
+    bots.copy.lastReason = "No active copy";
+  }
+  renderBots();
+}
+
+// ===================== MARKET =====================
+var marketConfigs = {
+  nasdaq: { name: "NASDAQ Composite", note: "Official history starts 5 Feb 1971 at 100.", startPrice: 100, target: 23400, years: 55, baseVol: 0.013, decimals: 0 },
+  crypto: { name: "Bitcoin", note: "Meaningful history begins ~2010.", startPrice: 0.3, target: 97000, years: 16, baseVol: 0.042, decimals: 0 },
+  forex: { name: "EUR/USD", note: "Major FX simulation.", startPrice: 1.20, target: 1.08, years: 45, baseVol: 0.0055, decimals: 4 },
+  commodities: { name: "Gold", note: "Long history commodity.", startPrice: 300, target: 2650, years: 45, baseVol: 0.011, decimals: 1 },
+  international: { name: "Global Equity Proxy", note: "Blended international proxy.", startPrice: 100, target: 1850, years: 45, baseVol: 0.012, decimals: 1 }
+};
+
+function generateMarketHistory(cfg) {
+  var closes = [], highs = [], lows = [];
+  var price = cfg.startPrice;
+  var totalDays = Math.min(cfg.years * 252, 4000);
+  var logTarget = Math.log(cfg.target / cfg.startPrice);
+  for (var i = 0; i < totalDays; i++) {
+    var vol = cfg.baseVol * (0.6 + Math.random() * 0.9) * (Math.random() < 0.08 ? 2.2 : 1);
+    var drift = logTarget / totalDays;
+    var shock = (Math.random() - 0.48) * 2 * vol * price;
+    var crash = Math.random() < 0.0018 ? -price * (0.04 + Math.random() * 0.09) : 0;
+    price = Math.max(cfg.startPrice * 0.2, price * Math.exp(drift) + shock + crash);
+    closes.push(price);
+    highs.push(price * (1 + Math.random() * 0.012));
+    lows.push(price * (1 - Math.random() * 0.012));
+  }
+  return { closes: closes, highs: highs, lows: lows };
+}
+
+var currentMarket = "nasdaq";
+var histories = {};
+var prices = [], highs = [], lows = [];
+var balance = 10000;
+var bots = {};
+
+// ===================== BOTS =====================
+var botDefs = [
+  {
+    id: "trend", name: "Trend Rider", emoji: "📈",
+    params: "EMA 9/21 + HTF + Regime", riskPct: 0.012,
+    evaluate: function(s) {
+      if (s.closes.length < 55) return { signal: "WAIT", reason: "Warming up" };
+      var f = ema(s.closes, 9);
+      var slow = ema(s.closes, 21);
+      if (f == null || slow == null) return { signal: "WAIT", reason: "EMA" };
+      if (deskState.regime === "RANGING") return { signal: "FLAT", reason: "Regime: ranging" };
+      var signal = "FLAT", reason = "No alignment";
+      if (f > slow && s.closes[s.closes.length - 1] > f) { signal = "LONG"; reason = "Uptrend"; }
+      if (f < slow && s.closes[s.closes.length - 1] < f) { signal = "SHORT"; reason = "Downtrend"; }
+      if (signal === "LONG" && deskState.higherTfTrend === "SHORT") { signal = "FLAT"; reason = "HTF conflict"; }
+      if (signal === "SHORT" && deskState.higherTfTrend === "LONG") { signal = "FLAT"; reason = "HTF conflict"; }
+      if (deskState.bias === signal && deskState.confidence > 0.65 && signal !== "FLAT") reason += " + Desk";
+      return { signal: signal, reason: reason };
+    }
+  },
+  {
+    id: "scalp", name: "Scalp Sniper", emoji: "🎯",
+    params: "EMA 5/13 + RSI + Regime", riskPct: 0.008,
+    evaluate: function(s) {
+      if (s.closes.length < 35) return { signal: "WAIT", reason: "Warming up" };
+      if (deskState.regime === "HIGH_VOL") return { signal: "FLAT", reason: "High vol — no scalp" };
+      var f = ema(s.closes, 5);
+      var slow = ema(s.closes, 13);
+      var r = rsiWilder(s.closes, 7);
+      if (f == null || slow == null || r == null) return { signal: "WAIT", reason: "Ind" };
+      var signal = "FLAT", reason = "RSI " + r.toFixed(0);
+      if (f > slow && r > 42 && r < 62) { signal = "LONG"; reason = "RSI " + r.toFixed(0); }
+      if (f < slow && r < 58 && r > 38) { signal = "SHORT"; reason = "RSI " + r.toFixed(0); }
+      return { signal: signal, reason: reason };
+    }
+  },
+  {
+    id: "mean", name: "Mean Revert", emoji: "🔄",
+    params: "BB + RSI + Volume filter", riskPct: 0.01,
+    evaluate: function(s) {
+      if (s.closes.length < 40) return { signal: "WAIT", reason: "Warming up" };
+      if (deskState.regime === "TRENDING" && deskState.confidence > 0.7) return { signal: "FLAT", reason: "Strong trend — skip MR" };
+      var bb = bollinger(s.closes, 20, 2);
+      var r = rsiWilder(s.closes, 14);
+      if (!bb || r == null) return { signal: "WAIT", reason: "BB/RSI" };
+      var price = s.closes[s.closes.length - 1];
+      if (price < bb.lower && r < 32) return { signal: "LONG", reason: "BB low + RSI " + r.toFixed(0) };
+      if (price > bb.upper && r > 68) return { signal: "SHORT", reason: "BB high + RSI " + r.toFixed(0) };
+      return { signal: "FLAT", reason: "RSI " + r.toFixed(0) };
+    }
+  },
+  {
+    id: "break", name: "Breakout Bot", emoji: "💥",
+    params: "20-bar + HTF confirm", riskPct: 0.013,
+    evaluate: function(s) {
+      if (s.closes.length < 35) return { signal: "WAIT", reason: "Warming up" };
+      if (deskState.regime === "RANGING") return { signal: "FLAT", reason: "Ranging — no break" };
+      var hi = Math.max.apply(null, s.highs.slice(-21, -1));
+      var lo = Math.min.apply(null, s.lows.slice(-21, -1));
+      var p = s.closes[s.closes.length - 1];
+      if (p > hi && deskState.higherTfTrend !== "SHORT") return { signal: "LONG", reason: "Break high + HTF ok" };
+      if (p < lo && deskState.higherTfTrend !== "LONG") return { signal: "SHORT", reason: "Break low + HTF ok" };
+      return { signal: "FLAT", reason: "Inside range" };
+    }
+  },
+  {
+    id: "vol", name: "Vol Hunter", emoji: "🌊",
+    params: "ATR expansion + regime", riskPct: 0.012,
+    evaluate: function(s) {
+      if (s.closes.length < 50) return { signal: "WAIT", reason: "Warming up" };
+      var aNow = atr(s.highs, s.lows, s.closes, 14);
+      var aPrev = atr(s.highs.slice(0, -10), s.lows.slice(0, -10), s.closes.slice(0, -10), 14);
+      if (!aNow || !aPrev) return { signal: "WAIT", reason: "ATR" };
+      if (aNow / aPrev < 1.35) return { signal: "FLAT", reason: "Low expansion" };
+      var e20 = ema(s.closes, 20);
+      if (s.closes[s.closes.length - 1] > e20 && deskState.higherTfTrend !== "SHORT") return { signal: "LONG", reason: "Vol expand + up" };
+      if (s.closes[s.closes.length - 1] < e20 && deskState.higherTfTrend !== "LONG") return { signal: "SHORT", reason: "Vol expand + down" };
+      return { signal: "FLAT", reason: "Vol expand neutral" };
+    }
+  },
+  {
+    id: "copy", name: "Copy Trader", emoji: "📋",
+    params: "External wallets + institutions", riskPct: 0.009,
+    evaluate: function() {
+      if (copyState.status === "pending_approval") return { signal: "PENDING", reason: "Awaiting approval" };
+      if (copyState.status === "hunting") return { signal: "FLAT", reason: "Hunting..." };
+      if (!copyMode) return { signal: "FLAT", reason: "Copy mode off" };
+      return { signal: "FLAT", reason: "Scanning external flows" };
+    }
+  },
+  {
+    id: "colin", name: "Colin Runner", emoji: "🧬",
+    params: "Exported .onnx/.pt • RiskGuard gated", riskPct: 0.011,
+    evaluate: function(s) {
+      if (!colinState.manifest) return { signal: "FLAT", reason: "No generation loaded" };
+      if (colinState.lastSignal) {
+        return {
+          signal: colinState.lastSignal.action,
+          reason: colinState.manifest.generationId + " " + colinState.lastSignal.confidence + "% (" + (colinState.lastSignal.riskApproved ? "RG OK" : colinState.lastSignal.riskReason) + ")"
+        };
+      }
+      if (s.closes.length < 20) return { signal: "WAIT", reason: "Warming up" };
+      return { signal: "FLAT", reason: colinState.manifest.generationId + " ready" };
+    }
+  }
+];
+
+// ===================== CORE =====================
+function init() {
+  for (var k in marketConfigs) histories[k] = generateMarketHistory(marketConfigs[k]);
+  for (var i = 0; i < botDefs.length; i++) {
+    var d = botDefs[i];
+    bots[d.id] = {
+      id: d.id, name: d.name, emoji: d.emoji, params: d.params, riskPct: d.riskPct,
+      evaluate: d.evaluate, status: "idle", pnl: 0, trades: 0, wins: 0,
+      lastSignal: "FLAT", lastReason: "—", position: null
+    };
+  }
+  renderBrokers();
+  RiskGuard.render();
+  switchMarket("nasdaq");
+  renderAgents();
+  renderBots();
+  emitDemoStreamEvent();
+  emitDemoStreamEvent();
+  setInterval(liveTick, 1300);
+  startContinuousAgents();
+}
+
+function liveTick() {
+  if (prices.length < 10) return;
+  var last = prices[prices.length - 1];
+  var cfg = marketConfigs[currentMarket];
+  var change = (Math.random() - 0.49) * last * cfg.baseVol * 1.65;
+  var newP = Math.max(last * 0.4, last + change);
+  prices.push(newP);
+  highs.push(newP * (1 + Math.random() * 0.008));
+  lows.push(newP * (1 - Math.random() * 0.008));
+  if (prices.length > 340) { prices.shift(); highs.shift(); lows.shift(); }
+
+  document.getElementById("priceTicker").textContent =
+    cfg.name + ": " + newP.toFixed(cfg.decimals) + "  |  Bars: " + prices.length +
+    "  |  Regime: " + deskState.regime + "  |  Desk: " + deskState.bias;
+
+  for (var id in bots) {
+    if (bots[id].status === "running") evaluateAndAct(bots[id]);
+  }
+  calcPortfolioHeat();
+}
+
+function switchMarket(m) {
+  for (var id in bots) if (bots[id].position) bots[id].position = null;
+  clearCopyProposal();
+  currentMarket = m;
+  var hist = histories[m];
+  var start = Math.max(0, hist.closes.length - 280);
+  prices = hist.closes.slice(start);
+  highs = hist.highs.slice(start);
+  lows = hist.lows.slice(start);
+  var btns = document.querySelectorAll(".market-btn");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle("active", btns[i].getAttribute("data-market") === m);
+  }
+  document.getElementById("marketNote").textContent = marketConfigs[m].note;
+  document.getElementById("marketLabel").textContent = marketConfigs[m].name;
+  log("Switched to " + marketConfigs[m].name, "success");
+  renderBots();
+}
+
+function renderAgents() {
+  var html = "";
+  for (var id in agents) {
+    var a = agents[id];
+    html += '<div class="agent" id="agent-' + id + '" onclick="showAgentDetail(\'' + id + '\')">' +
+      '<div class="agent-emoji">' + a.emoji + '</div>' +
+      '<div class="agent-name">' + escapeHtml(a.name) + '</div>' +
+      '<div class="agent-status">live</div></div>';
+  }
+  html += '<div class="agent" id="agent-chief" onclick="showAgentDetail(\'chief\')">' +
+    '<div class="agent-emoji">👑</div><div class="agent-name">CHIEF</div>' +
+    '<div class="agent-status">live</div></div>';
+  document.getElementById("agents").innerHTML = html;
+}
+
+function renderBots() {
+  var html = "";
+  for (var id in bots) {
+    var b = bots[id];
+    var pnlClass = b.pnl > 0 ? "up" : (b.pnl < 0 ? "down" : "");
+    var pnlText = (b.pnl >= 0 ? "+" : "") + b.pnl.toFixed(0);
+    var wr = b.trades ? Math.round(b.wins / b.trades * 100) : 0;
+    var statusClass = "badge-idle";
+    if (b.status === "running") statusClass = "badge-running";
+    if (b.id === "copy" && copyState.status === "pending_approval") statusClass = "badge-pending";
+
+    var signalColor = "var(--muted)";
+    if (b.lastSignal === "LONG") signalColor = "var(--green)";
+    if (b.lastSignal === "SHORT") signalColor = "var(--red)";
+    if (b.lastSignal === "PENDING") signalColor = "var(--orange)";
+
+    var cardClass = "bot-card";
+    if (b.status === "running") cardClass += " running";
+    if (b.id === "copy") cardClass += " copy-special";
+
+    html += '<div class="' + cardClass + '">' +
+      '<div class="bot-header"><div class="bot-name">' + b.emoji + ' ' + escapeHtml(b.name) + '</div>' +
+      '<div class="bot-status-badge ' + statusClass + '">' +
+      (b.id === "copy" && copyState.status === "pending_approval" ? "pending" : b.status) + '</div></div>' +
+      '<div class="bot-params">' + escapeHtml(b.params) + '</div>' +
+      '<div class="signal-box"><div style="color:var(--muted);font-size:.54rem">Signal</div>' +
+      '<div style="font-weight:600;color:' + signalColor + '">' + escapeHtml(b.lastSignal) + '</div>' +
+      '<div style="font-size:.61rem">' + escapeHtml(b.lastReason) + '</div></div>' +
+      '<div class="bot-stats">' +
+      '<div><span class="stat-label">P/L</span><span class="stat-value ' + pnlClass + '">' + pnlText + '</span></div>' +
+      '<div><span class="stat-label">Trades</span><span class="stat-value">' + b.trades + '</span></div>' +
+      '<div><span class="stat-label">Win%</span><span class="stat-value">' + wr + '%</span></div></div>' +
+      '<div class="bot-actions">' +
+      (b.status === "running"
+        ? '<button class="red" onclick="stopBot(\'' + b.id + '\')">Stop</button>'
+        : '<button class="green" onclick="startBot(\'' + b.id + '\')">Start</button>') +
+      '</div></div>';
+  }
+  document.getElementById("botsGrid").innerHTML = html;
+}
+
+function evaluateAndAct(bot) {
+  var state = { closes: prices.slice(), highs: highs.slice(), lows: lows.slice() };
+  var res = bot.evaluate(state);
+  bot.lastSignal = res.signal;
+  bot.lastReason = res.reason;
+
+  if (bot.id === "copy") { renderBots(); return; }
+
+  var riskMult = deskState.riskPct / 1.0;
+  if (deskState.portfolioHeat > 0.6) riskMult *= 0.65;
+  if (deskState.regime === "HIGH_VOL") riskMult *= 0.7;
+  var riskAmt = balance * bot.riskPct * riskMult;
+  var stopDist = 0.006;
+
+  if (bot.position) {
+    var shouldExit = Math.random() > 0.83 ||
+      (res.signal !== "FLAT" && res.signal !== "WAIT" && res.signal !== bot.position.side);
+    if (shouldExit) {
+      var exit = prices[prices.length - 1];
+      var pnlPct = bot.position.side === "LONG"
+        ? (exit - bot.position.entry) / bot.position.entry
+        : (bot.position.entry - exit) / bot.position.entry;
+      var dollar = bot.position.size * pnlPct;
+      bot.pnl += dollar;
+      balance += dollar;
+      RiskGuard.recordPnl(dollar);
+      bot.trades++;
+      if (dollar > 0) bot.wins++;
+      log(bot.emoji + " " + bot.name + " closed " + bot.position.side + " " + (dollar >= 0 ? "+" : "") + "$" + dollar.toFixed(0), dollar >= 0 ? "success" : "warn");
+      bot.position = null;
+      updateBalance(dollar);
+    }
+  } else if ((res.signal === "LONG" || res.signal === "SHORT") && deskState.executable && deskState.portfolioHeat < 0.85) {
+    var size = Math.min(RiskGuard.maxPositionValue, riskAmt / stopDist);
+    var gate = RiskGuard.approveOrder(size);
+    if (!gate.ok) {
+      bot.lastReason = "Blocked: " + gate.reason;
+      log("🛡️ RiskGuard blocked " + bot.name + " (" + gate.reason + ")", "warn");
+      renderBots();
+      return;
+    }
+    bot.position = { side: res.signal, entry: prices[prices.length - 1], size: size };
+    log(bot.emoji + " " + bot.name + " opened " + res.signal + " @ " + prices[prices.length - 1].toFixed(marketConfigs[currentMarket].decimals), "success");
+  }
+  renderBots();
+}
+
+function startBot(id) {
+  bots[id].status = "running";
+  log(bots[id].emoji + " " + bots[id].name + " started", "success");
+  if (id === "copy") log("📋 Copy Trader armed — external hunt active", "ai");
+  renderBots();
+}
+function stopBot(id) {
+  var b = bots[id];
+  b.status = "idle";
+  if (b.position) b.position = null;
+  if (id === "copy") clearCopyProposal();
+  log(b.emoji + " " + b.name + " stopped", "warn");
+  renderBots();
+}
+function startAllBots() { for (var id in bots) startBot(id); }
+function stopAllBots() { for (var id in bots) stopBot(id); }
+function toggleCopyMode() {
+  copyMode = !copyMode;
+  document.getElementById("copyModeBtn").textContent = "📋 Copy Mode: " + (copyMode ? "ON" : "OFF");
+  log(copyMode ? "Copy Mode ON" : "Copy Mode OFF", "system");
+  if (copyMode && bots.copy && bots.copy.status !== "running") {
+    log("Tip: click Start on Copy Trader card to begin external flow hunting", "ai");
+  }
+  if (!copyMode) clearCopyProposal();
+  renderBots();
+}
+
+function runFullBacktest() {
+  var hist = histories[currentMarket];
+  var savedRegime = deskState.regime;
+  var savedHtf = deskState.higherTfTrend;
+  var savedBias = deskState.bias;
+  var savedConf = deskState.confidence;
+  var sampleStart = Math.max(60, hist.closes.length - 800);
+  var barsTested = hist.closes.length - sampleStart;
+  log("Backtest on " + marketConfigs[currentMarket].name + " (" + barsTested + " bars, rolling 120-bar window)...", "system");
+  for (var id in bots) {
+    if (id === "copy" || id === "colin") continue;
+    var bot = bots[id];
+    var equity = 10000, pos = null, trades = 0, wins = 0;
+    for (var i = sampleStart; i < hist.closes.length; i++) {
+      var winStart = Math.max(0, i - 119);
+      var state = {
+        closes: hist.closes.slice(winStart, i + 1),
+        highs: hist.highs.slice(winStart, i + 1),
+        lows: hist.lows.slice(winStart, i + 1)
+      };
+      var reg = detectRegime(state.closes, state.highs, state.lows);
+      deskState.regime = reg.regime;
+      deskState.higherTfTrend = reg.higherTf;
+      var res = bot.evaluate(state);
+      if (pos) {
+        if ((res.signal !== "FLAT" && res.signal !== pos.side) || (i - pos.entryIdx > 20)) {
+          var exit = hist.closes[i];
+          var pnlPct = pos.side === "LONG" ? (exit - pos.entry) / pos.entry : (pos.entry - exit) / pos.entry;
+          var dollar = pos.size * pnlPct;
+          equity += dollar; trades++; if (dollar > 0) wins++; pos = null;
+        }
+      }
+      if (!pos && (res.signal === "LONG" || res.signal === "SHORT")) {
+        var size = Math.min(RiskGuard.maxPositionValue, (equity * bot.riskPct) / 0.006);
+        pos = { side: res.signal, entry: hist.closes[i], size: size, entryIdx: i };
+      }
+    }
+    var pnl = equity - 10000;
+    log(bot.emoji + " " + bot.name + ": " + (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(0) + " | " + trades + " trades | " + (trades ? Math.round(wins / trades * 100) : 0) + "%", pnl >= 0 ? "success" : "warn");
+  }
+  deskState.regime = savedRegime;
+  deskState.higherTfTrend = savedHtf;
+  deskState.bias = savedBias;
+  deskState.confidence = savedConf;
+}
+
+function updateBalance(chg) {
+  var el = document.getElementById("balance");
+  el.textContent = "$" + balance.toFixed(2);
+  el.className = "balance " + (chg >= 0 ? "up" : "down");
+}
+
+function log(msg, type) {
+  var box = document.getElementById("log");
+  var t = new Date().toLocaleTimeString("en-US", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  var e = document.createElement("div");
+  e.className = "log-entry " + (type || "");
+  e.innerHTML = '<span class="time">[' + escapeHtml(t) + ']</span> <span class="msg">' + escapeHtml(msg) + '</span>';
+  box.appendChild(e);
+  while (box.children.length > 120) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+document.getElementById("marketSwitch").addEventListener("click", function(e) {
+  if (e.target.classList.contains("market-btn")) switchMarket(e.target.getAttribute("data-market"));
+});
+
+// ===================== COLIN EVOLUTIONARY GENERATION BRIDGE =====================
+var colinState = {
+  manifest: null,
+  modelSizeBytes: 0,
+  mode: "SHADOW",
+  broker: "alpaca",
+  runnerUrl: "",
+  lastSignal: null
+};
+
+function renderColinUI() {
+  var headerBadge = document.getElementById("colinHeaderBadge");
+  var panelBadge = document.getElementById("colinPanelBadge");
+  var metaGrid = document.getElementById("colinMetaGrid");
+  var m = colinState.manifest;
+  var sig = colinState.lastSignal;
+
+  if (!m) {
+    headerBadge.className = "colin-badge";
+    headerBadge.textContent = "● Colin: No generation loaded";
+    panelBadge.className = "colin-badge";
+    panelBadge.textContent = "IDLE";
+    metaGrid.style.display = "none";
+    return;
+  }
+
+  var health = sig ? sig.health : "HEALTHY";
+  var cls = "colin-badge " + (health === "DEGRADED" ? "degraded" : (health === "DRIFT_WARN" ? "drift" : "healthy"));
+  var driftText = sig ? ((sig.driftDelta >= 0 ? "+" : "") + sig.driftDelta.toFixed(1) + "%") : "0.0%";
+  headerBadge.className = cls;
+  headerBadge.textContent = "● " + m.generationId + " v" + m.version + " · " + (sig ? sig.confidence.toFixed(1) + "%" : m.validationScore.toFixed(1) + "% base") + " · " + colinState.mode;
+  panelBadge.className = cls;
+  panelBadge.textContent = health + " (" + driftText + ")";
+
+  metaGrid.style.display = "grid";
+  metaGrid.innerHTML =
+    '<div><span class="k">GENERATION</span>' + escapeHtml(m.generationId + " (v" + m.version + ")") + '</div>' +
+    '<div><span class="k">TRAINING ERA</span>' + escapeHtml(m.trainingEra) + '</div>' +
+    '<div><span class="k">BASELINE SCORE</span>' + escapeHtml(m.validationScore + "%") + '</div>' +
+    '<div><span class="k">WEIGHTS</span>' + escapeHtml(m.modelFile + " (" + (colinState.modelSizeBytes / 1024).toFixed(1) + " KB)") + '</div>' +
+    '<div><span class="k">ASSETS</span>' + escapeHtml((m.expectedAssets || []).join(", ")) + '</div>' +
+    '<div><span class="k">TIMEFRAMES</span>' + escapeHtml((m.timeframeRules || []).join(" · ")) + '</div>';
+}
+
+function setColinManifest(raw, fileName, fileSize) {
+  if (!raw || !raw.generationId) {
+    document.getElementById("colinStatusText").textContent = "Invalid manifest.json — requires generationId.";
+    log("Colin import rejected: invalid manifest.json", "warn");
+    return;
+  }
+  var modelFile = raw.modelFile || fileName || (raw.generationId + ".onnx");
+  var score = Number(raw.validationScore);
+  if (!isFinite(score)) score = 75;
+  if (score <= 1) score = score * 100;
+  colinState.manifest = {
+    generationId: String(raw.generationId).slice(0, 64),
+    version: String(raw.version || "1.0.0").slice(0, 32),
+    modelFile: String(modelFile).split(/[\\/]/).pop(),
+    format: String(modelFile).toLowerCase().endsWith(".pt") ? "pt" : "onnx",
+    trainingEra: String(raw.trainingEra || "2000-2026"),
+    validationScore: Math.round(Math.max(0, Math.min(100, score)) * 10) / 10,
+    expectedAssets: Array.isArray(raw.expectedAssets) ? raw.expectedAssets : ["NVDA/USD", "BTC/USDT", "EUR/USD"],
+    timeframeRules: Array.isArray(raw.timeframeRules) ? raw.timeframeRules : ["5m", "15m", "1h"]
+  };
+  colinState.modelSizeBytes = Number(fileSize) || 0;
+  colinState.lastSignal = null;
+
+  var urlInput = document.getElementById("colinRunnerInput").value.trim();
+  if (urlInput && isValidHttpUrl(urlInput)) {
+    colinState.runnerUrl = urlInput.replace(/\/+$/, "");
+    fetch(colinState.runnerUrl + "/load-generation", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ manifest: colinState.manifest })
+    }).then(function(r) {
+      if (r.ok) log("Colin generation loaded on FastAPI runner: " + colinState.manifest.generationId, "success");
+    }).catch(function() {
+      log("FastAPI runner unreachable — Colin sandbox fallback active", "warn");
+    });
+  }
+
+  document.getElementById("colinStatusText").textContent =
+    "Loaded " + colinState.manifest.generationId + " (" + colinState.manifest.format.toUpperCase() + ", " +
+    colinState.manifest.trainingEra + ", " + colinState.manifest.validationScore + "% baseline).";
+  log("🧬 Colin generation imported: " + colinState.manifest.generationId, "success");
+  renderColinUI();
+  renderBots();
+}
+
+function handleColinFileUpload(event) {
+  var files = event.target.files;
+  if (!files || !files.length) return;
+  var modelFile = null, manifestFile = null;
+  for (var i = 0; i < files.length; i++) {
+    var name = files[i].name.toLowerCase();
+    if (name.endsWith(".onnx") || name.endsWith(".pt")) modelFile = files[i];
+    else if (name.endsWith(".json")) manifestFile = files[i];
+  }
+  if (!manifestFile) {
+    if (modelFile && colinState.manifest) {
+      var updated = Object.assign({}, colinState.manifest, { modelFile: modelFile.name });
+      setColinManifest(updated, modelFile.name, modelFile.size);
+    } else if (modelFile) {
+      document.getElementById("colinStatusText").textContent = "Staged " + modelFile.name + " (" + (modelFile.size / 1024).toFixed(1) + " KB). Now select manifest.json.";
+    }
+    return;
+  }
+  var reader = new FileReader();
+  reader.onload = function() {
+    try {
+      var parsed = JSON.parse(String(reader.result));
+      setColinManifest(parsed, modelFile ? modelFile.name : parsed.modelFile, modelFile ? modelFile.size : 0);
+    } catch (e) {
+      document.getElementById("colinStatusText").textContent = "Failed to parse manifest.json.";
+      log("Colin manifest parse error: " + e.message, "warn");
+    }
+  };
+  reader.readAsText(manifestFile);
+  event.target.value = "";
+}
+
+function loadSampleColinGen() {
+  setColinManifest({
+    generationId: "colin_gen_42",
+    version: "42.3.0",
+    modelFile: "colin_gen_42.onnx",
+    trainingEra: "2000-2026",
+    validationScore: 78.4,
+    expectedAssets: ["NASDAQ", "BTC", "EUR/USD", "Gold"],
+    timeframeRules: ["5m", "15m", "1h", "4h"]
+  }, "colin_gen_42.onnx", 428640);
+}
+
+function updateColinConfig() {
+  colinState.mode = document.getElementById("colinModeSelect").value;
+  colinState.broker = document.getElementById("colinBrokerSelect").value;
+  log("Colin execution mode: " + colinState.mode + " -> " + colinState.broker.toUpperCase() + " (RiskGuard gated)", "system");
+  renderColinUI();
+}
+
+function unloadColinGen() {
+  colinState.manifest = null;
+  colinState.lastSignal = null;
+  colinState.modelSizeBytes = 0;
+  document.getElementById("colinStatusText").textContent = "Colin generation unloaded.";
+  log("Colin generation unloaded", "warn");
+  renderColinUI();
+  renderBots();
+}
+
+function finalizeColinSignal(action, confidence, latencyMs, source, executeOrder) {
+  var m = colinState.manifest;
+  var driftDelta = Math.round((confidence - m.validationScore) * 10) / 10;
+  var health = driftDelta >= -8 ? "HEALTHY" : (driftDelta >= -18 ? "DRIFT_WARN" : "DEGRADED");
+  var notional = Math.min(RiskGuard.maxPositionValue, Math.max(250, balance * 0.12));
+  var gate = (action === "FLAT") ? { ok: false, reason: "NO_EDGE" } : RiskGuard.approveOrder(notional);
+
+  colinState.lastSignal = {
+    action: action,
+    confidence: confidence,
+    driftDelta: driftDelta,
+    health: health,
+    latencyMs: latencyMs,
+    source: source,
+    riskApproved: gate.ok,
+    riskReason: gate.reason,
+    notional: notional
+  };
+
+  document.getElementById("colinStatusText").textContent =
+    m.generationId + " -> " + action + " @ " + confidence.toFixed(1) + "% (drift " + (driftDelta >= 0 ? "+" : "") + driftDelta + "%, " +
+    latencyMs + "ms, " + source + ") • " + (gate.ok ? "RiskGuard APPROVED (" + colinState.mode + "/" + colinState.broker.toUpperCase() + ")" : "BLOCKED: " + gate.reason);
+
+  log("🧬 " + m.generationId + " " + action + " " + confidence.toFixed(1) + "% | " + (gate.ok ? "OK" : gate.reason), gate.ok ? "success" : "warn");
+
+  if (executeOrder && gate.ok && bots.colin && !bots.colin.position) {
+    bots.colin.position = { side: action, entry: prices[prices.length - 1], size: notional };
+    bots.colin.lastSignal = action;
+    bots.colin.lastReason = colinState.mode + " -> " + colinState.broker.toUpperCase();
+  }
+  renderColinUI();
+  renderBots();
+}
+
+function runColinInference(executeOrder) {
+  if (!colinState.manifest) {
+    document.getElementById("colinStatusText").textContent = "Load a Colin generation first.";
+    return;
+  }
+  var urlInput = document.getElementById("colinRunnerInput").value.trim();
+  if (urlInput && isValidHttpUrl(urlInput)) colinState.runnerUrl = urlInput.replace(/\/+$/, "");
+
+  var started = performance.now ? performance.now() : Date.now();
+  var priceNow = prices[prices.length - 1] || 100;
+  var recent = prices.slice(-20).map(function(c) { return { c: c }; });
+
+  if (colinState.runnerUrl) {
+    fetch(colinState.runnerUrl + "/infer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        symbol: marketConfigs[currentMarket].name,
+        timeframe: "15m",
+        price: priceNow,
+        recentCandles: recent,
+        suggestedNotional: Math.min(RiskGuard.maxPositionValue, Math.max(250, balance * 0.12)),
+        riskMaxNotional: RiskGuard.maxPositionValue,
+        riskMaxDailyLoss: RiskGuard.maxDailyLoss,
+        dailyPnl: RiskGuard.dailyPnl
+      })
+    })
+      .then(function(r) { return r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)); })
+      .then(function(out) {
+        finalizeColinSignal(out.action || "FLAT", Number(out.confidence) || 60, Number(out.latencyMs) || 1, "python_fastapi", executeOrder);
+      })
+      .catch(function() {
+        runLocalColinHeuristic(started, executeOrder);
+      });
+    return;
+  }
+  runLocalColinHeuristic(started, executeOrder);
+}
+
+function runLocalColinHeuristic(started, executeOrder) {
+  var slice = prices.slice(-20);
+  var first = slice[0] || 1;
+  var last = slice[slice.length - 1] || first;
+  var mom = (last - first) / Math.max(first, 1e-9);
+  var action = mom > 0.002 ? "LONG" : (mom < -0.002 ? "SHORT" : "FLAT");
+  var conf = Math.round(Math.min(97, Math.max(42, 54 + Math.abs(mom) * 1600)) * 10) / 10;
+  var elapsed = Math.round(((performance.now ? performance.now() : Date.now()) - started) * 100) / 100;
+  finalizeColinSignal(action, conf, Math.max(0.5, elapsed), "sandbox", executeOrder);
+}
+
+// Expose clean global handle for other AIs / external scripts
+window.TTSKY_DESK = {
+  version: "1.2-vanilla-colin",
+  deskState: deskState,
+  bots: bots,
+  agents: agents,
+  RiskGuard: RiskGuard,
+  brokerAdapters: brokerAdapters,
+  colin: {
+    state: colinState,
+    setManifest: setColinManifest,
+    loadSample: loadSampleColinGen,
+    runInference: runColinInference,
+    unload: unloadColinGen
+  },
+  streamEvents: streamEvents,
+  ingestStreamEvent: ingestStreamEvent,
+  runFullBacktest: runFullBacktest,
+  switchMarket: switchMarket,
+  chiefUpdate: chiefUpdate,
+  indicators: { ema: ema, sma: sma, rsiWilder: rsiWilder, atr: atr, bollinger: bollinger, detectRegime: detectRegime }
+};
+
+init();
+renderColinUI();
+</script>
+</body>
+</html>

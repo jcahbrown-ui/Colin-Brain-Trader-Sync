@@ -1,0 +1,36 @@
+// Merge into android/app/src/main/java/com/colin/quantdesk/MainActivity.java
+// Keeps WebView CPU active under screen dim during multi-generation swarm runs.
+package com.colin.quantdesk;
+
+import android.content.Context;
+import android.os.Bundle;
+import android.os.PowerManager;
+import android.view.WindowManager;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    private PowerManager.WakeLock partialWakeLock;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            partialWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ColinDesk::SwarmWorkerLock");
+            partialWakeLock.setReferenceCounted(false);
+            if (!partialWakeLock.isHeld()) {
+                partialWakeLock.acquire(60 * 60 * 1000L); // 1-hour safety timeout
+            }
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (partialWakeLock != null && partialWakeLock.isHeld()) {
+            partialWakeLock.release();
+        }
+        super.onDestroy();
+    }
+}

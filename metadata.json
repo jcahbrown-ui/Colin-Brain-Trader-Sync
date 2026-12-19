@@ -1,0 +1,6 @@
+{
+  "name": "Colin: The Self-Rewriting Neural Brain",
+  "description": "An interactive web demo of a self-modifying neural network that rewrites its own source code, evolves architectures on datasets, and visualizes decision boundaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
