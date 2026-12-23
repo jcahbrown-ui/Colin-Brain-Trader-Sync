@@ -9,6 +9,8 @@ import { ServerPortalModal } from './components/ServerPortalModal';
 import { GeminiAssistantModal } from './components/GeminiAssistantModal';
 import { HistoricalDataPanel } from './components/HistoricalDataPanel';
 import { TTSkyDeskTab } from './components/TTSkyDeskTab';
+import { FactoryBrainRecord } from './factory/BrainLifecycleStore';
+import { FactoryPipelinePanel } from './ui/FactoryPipelinePanel';
 import {
   ColinBrainRecord,
   LoadedHistoricalDataset,
@@ -56,7 +58,7 @@ function downloadJson(filename: string, payload: unknown) {
 
 export default function App() {
   const [locked, setLocked] = useState(false);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('gate');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('factory');
   const [poolSize, setPoolSize] = useState<number>(100);
   const [feeMode, setFeeMode] = useState<'1x' | '2x'>('2x');
   const [simParams, setSimParams] = useState<SimParams>({
@@ -85,6 +87,7 @@ export default function App() {
     lastCheckpointAt: null,
   });
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [factoryBrains, setFactoryBrains] = useState<FactoryBrainRecord[]>([]);
 
   // Module 1: Per-device RAM profiler & adaptive ceiling
   const [memoryBudget, setMemoryBudget] = useState<MemoryBudget>(() => profileMemoryBudget());
@@ -372,6 +375,11 @@ export default function App() {
     [brains]
   );
 
+  const quarantinedFactoryBrains = useMemo(
+    () => factoryBrains.filter((b) => b.isLockedInTraining || b.stage === 'retraining'),
+    [factoryBrains]
+  );
+
   // Readiness matrix highlights desk-eligible candidates plus any >95% suspect warnings
   const readinessCandidates = useMemo(() => {
     const eligible = brains.filter((b) => b.deskExport.eligible).slice(0, 4);
@@ -642,6 +650,15 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'factory' && (
+          <FactoryPipelinePanel
+            ramBudget={memoryBudget}
+            workerPool={workerPoolRef.current}
+            onFactoryBrainsChange={setFactoryBrains}
+            onShowToast={showToast}
+          />
+        )}
+
         {activeTab === 'gate' && (
           <WalkForwardVerifier
             params={simParams}
@@ -679,6 +696,7 @@ export default function App() {
             capability={capability}
             onCycleCapabilityOverride={handleCycleCapabilityOverride}
             offlineStats={offlineStats}
+            quarantinedBrains={quarantinedFactoryBrains}
           />
         )}
 

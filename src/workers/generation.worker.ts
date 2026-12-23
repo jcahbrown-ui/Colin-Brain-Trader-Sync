@@ -1,4 +1,11 @@
 /// <reference lib="webworker" />
+import type { IngestedDataset } from '../buffer/CustomDatasetIngestor';
+import type { FactoryBrainRecord, SimWindowBars } from '../factory/BrainLifecycleStore';
+import {
+  FactorySimProgress,
+  FactorySimResult,
+  runContinuousFactoryLoop,
+} from '../factory/CurriculumTrainer';
 import {
   ColinBrainRecord,
   HardwareBudget,
@@ -41,6 +48,25 @@ export type WorkerRequest =
       generationStep: number;
       ramCeilingMb: number;
       gcFlushInterval: number;
+    }
+  | {
+      type: 'RUN_FACTORY_SIM';
+      requestId: number;
+      brain: FactoryBrainRecord;
+      dataset: IngestedDataset;
+      referenceDataset?: IngestedDataset | null;
+      isRetrain: boolean;
+      epochs?: number;
+      commissionBps?: number;
+      slippageBps?: number;
+      entryEdge?: number;
+      windowSizeBars?: SimWindowBars;
+      maxRetrainCycles?: number;
+      targetDeltaPct?: number;
+    }
+  | {
+      type: 'STOP_FACTORY_SIM';
+      brainId: string;
     }
   | {
       type: 'FLUSH_BUFFERS';
@@ -87,6 +113,17 @@ export type WorkerResponse =
       };
     }
   | {
+      type: 'FACTORY_SIM_PROGRESS';
+      requestId: number;
+      progress: FactorySimProgress;
+    }
+  | {
+      type: 'FACTORY_SIM_COMPLETE';
+      requestId: number;
+      result: FactorySimResult;
+      elapsedMs: number;
+    }
+  | {
       type: 'ERROR';
       requestId: number;
       message: string;
@@ -95,6 +132,7 @@ export type WorkerResponse =
 let bufferPool = new TypedBufferPool(1024);
 let stepCounter = 0;
 let gcFlushInterval = 8;
+const activeStopFlags = new Map<string, boolean>();
 
 function fnvStep(seed: number, idx: number, step: number): number {
   let h = (seed ^ 0x811c9dc5) >>> 0;
@@ -113,8 +151,65 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       return;
     }
 
+    if (msg.type === 'STOP_FACTORY_SIM') {
+      activeStopFlags.set(msg.brainId, true);
+      return;
+    }
+
     if (msg.type === 'FLUSH_BUFFERS') {
       bufferPool.flush();
+      return;
+    }
+
+    if (msg.type === 'RUN_FACTORY_SIM') {
+      const t0 = performance.now();
+      activeStopFlags.set(msg.brain.id, false);
+      void runContinuousFactoryLoop(
+        msg.brain,
+        msg.dataset,
+        {
+          isRetrain: msg.isRetrain,
+          epochs: msg.epochs,
+          commissionBps: msg.commissionBps,
+          slippageBps: msg.slippageBps,
+          entryEdge: msg.entryEdge,
+          referenceDataset: msg.referenceDataset ?? null,
+          windowSizeBars: msg.windowSizeBars ?? 260,
+          maxRetrainCycles: msg.maxRetrainCycles,
+          targetDeltaPct: msg.targetDeltaPct,
+        },
+        {
+          shouldStop: () => activeStopFlags.get(msg.brain.id) === true,
+          yieldDelayMs: 12,
+          onProgress: (progress) => {
+            const progMsg: WorkerResponse = {
+              type: 'FACTORY_SIM_PROGRESS',
+              requestId: msg.requestId,
+              progress,
+            };
+            self.postMessage(progMsg);
+          },
+        }
+      )
+        .then((result) => {
+          activeStopFlags.delete(msg.brain.id);
+          const doneMsg: WorkerResponse = {
+            type: 'FACTORY_SIM_COMPLETE',
+            requestId: msg.requestId,
+            result,
+            elapsedMs: Number((performance.now() - t0).toFixed(2)),
+          };
+          self.postMessage(doneMsg);
+        })
+        .catch((err: unknown) => {
+          activeStopFlags.delete(msg.brain.id);
+          const errMsg: WorkerResponse = {
+            type: 'ERROR',
+            requestId: msg.requestId,
+            message: err instanceof Error ? err.message : 'Factory simulation failed.',
+          };
+          self.postMessage(errMsg);
+        });
       return;
     }
 

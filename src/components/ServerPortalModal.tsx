@@ -243,6 +243,7 @@ export const ServerPortalModal: React.FC<ServerPortalModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             aria-label="Close portal modal"
@@ -254,6 +255,7 @@ export const ServerPortalModal: React.FC<ServerPortalModalProps> = ({
         {/* Tabs */}
         <div className="px-6 pt-3 border-b border-slate-800 flex gap-2 bg-slate-950/40 overflow-x-auto">
           <button
+            type="button"
             onClick={() => setTab('settings')}
             className={`px-4 py-2 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               tab === 'settings'
@@ -264,6 +266,7 @@ export const ServerPortalModal: React.FC<ServerPortalModalProps> = ({
             <Plug className="w-3.5 h-3.5" /> Connection Settings
           </button>
           <button
+            type="button"
             onClick={() => setTab('swarm')}
             className={`px-4 py-2 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               tab === 'swarm'
@@ -274,6 +277,7 @@ export const ServerPortalModal: React.FC<ServerPortalModalProps> = ({
             <Cpu className="w-3.5 h-3.5" /> Two-Device Swarm
           </button>
           <button
+            type="button"
             onClick={() => setTab('code')}
             className={`px-4 py-2 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               tab === 'code'

@@ -1,3 +1,10 @@
+import type { IngestedDataset } from '../buffer/CustomDatasetIngestor';
+import type { FactoryBrainRecord, SimWindowBars } from '../factory/BrainLifecycleStore';
+import {
+  FactorySimProgress,
+  FactorySimResult,
+  runContinuousFactoryLoop,
+} from '../factory/CurriculumTrainer';
 import {
   ColinBrainRecord,
   HardwareBudget,
@@ -31,6 +38,9 @@ export class GenerationWorkerPool {
   private rrIndex = 0;
   private nextRequestId = 1;
   private pending = new Map<number, PendingEntry>();
+  private progressHandlers = new Map<number, (progress: FactorySimProgress) => void>();
+  private activeBrainWorkers = new Map<string, Worker>();
+  private activeLocalStops = new Map<string, () => void>();
   private telemetry: WorkerPoolTelemetry = {
     activeWorkers: 0,
     generationsPerSec: 0,
@@ -72,11 +82,28 @@ export class GenerationWorkerPool {
   }
 
   private handleMessage(resp: WorkerResponse): void {
+    if (resp.type === 'FACTORY_SIM_PROGRESS') {
+      const cb = this.progressHandlers.get(resp.requestId);
+      if (cb) cb(resp.progress);
+      return;
+    }
     if (resp.type === 'ERROR') {
+      this.progressHandlers.delete(resp.requestId);
       const entry = this.pending.get(resp.requestId);
       if (entry) {
         this.pending.delete(resp.requestId);
         entry.reject(new Error(resp.message));
+      }
+      return;
+    }
+    if (resp.type === 'FACTORY_SIM_COMPLETE') {
+      this.telemetry.lastBatchMs = resp.elapsedMs;
+      this.progressHandlers.delete(resp.requestId);
+      this.activeBrainWorkers.delete(resp.result.brain.id);
+      const entry = this.pending.get(resp.requestId);
+      if (entry) {
+        this.pending.delete(resp.requestId);
+        entry.resolve(resp);
       }
       return;
     }
@@ -214,7 +241,120 @@ export class GenerationWorkerPool {
     };
   }
 
+  isBrainRunning(brainId: string): boolean {
+    return this.activeBrainWorkers.has(brainId) || this.activeLocalStops.has(brainId);
+  }
+
+  stopFactorySim(brainId: string): boolean {
+    const worker = this.activeBrainWorkers.get(brainId);
+    if (worker) {
+      worker.postMessage({ type: 'STOP_FACTORY_SIM', brainId } satisfies WorkerRequest);
+      return true;
+    }
+    const localStop = this.activeLocalStops.get(brainId);
+    if (localStop) {
+      localStop();
+      return true;
+    }
+    return false;
+  }
+
+  async runFactorySim(
+    params: {
+      brain: FactoryBrainRecord;
+      dataset: IngestedDataset;
+      referenceDataset?: IngestedDataset | null;
+      isRetrain: boolean;
+      epochs?: number;
+      commissionBps?: number;
+      slippageBps?: number;
+      entryEdge?: number;
+      windowSizeBars?: SimWindowBars;
+      maxRetrainCycles?: number;
+      targetDeltaPct?: number;
+    },
+    onProgress?: (progress: FactorySimProgress) => void
+  ): Promise<FactorySimResult> {
+    if (this.workers.length === 0) {
+      let stopped = false;
+      this.activeLocalStops.set(params.brain.id, () => {
+        stopped = true;
+      });
+      const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      try {
+        const result = await runContinuousFactoryLoop(
+          params.brain,
+          params.dataset,
+          {
+            isRetrain: params.isRetrain,
+            epochs: params.epochs,
+            commissionBps: params.commissionBps,
+            slippageBps: params.slippageBps,
+            entryEdge: params.entryEdge,
+            referenceDataset: params.referenceDataset ?? null,
+            windowSizeBars: params.windowSizeBars ?? 260,
+            maxRetrainCycles: params.maxRetrainCycles,
+            targetDeltaPct: params.targetDeltaPct,
+          },
+          {
+            shouldStop: () => stopped,
+            onProgress,
+            yieldDelayMs: 8,
+          }
+        );
+        this.telemetry.lastBatchMs = Number(
+          ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0).toFixed(2)
+        );
+        return result;
+      } finally {
+        this.activeLocalStops.delete(params.brain.id);
+      }
+    }
+
+    const reqId = this.nextRequestId++;
+    const worker = this.workers[this.rrIndex % this.workers.length];
+    this.rrIndex += 1;
+    this.activeBrainWorkers.set(params.brain.id, worker);
+    if (onProgress) {
+      this.progressHandlers.set(reqId, onProgress);
+    }
+
+    try {
+      const resp = await new Promise<WorkerResponse>((resolve, reject) => {
+        this.pending.set(reqId, { resolve, reject });
+        worker.postMessage({
+          type: 'RUN_FACTORY_SIM',
+          requestId: reqId,
+          brain: params.brain,
+          dataset: params.dataset,
+          referenceDataset: params.referenceDataset ?? null,
+          isRetrain: params.isRetrain,
+          epochs: params.epochs,
+          commissionBps: params.commissionBps,
+          slippageBps: params.slippageBps,
+          entryEdge: params.entryEdge,
+          windowSizeBars: params.windowSizeBars ?? 260,
+          maxRetrainCycles: params.maxRetrainCycles,
+          targetDeltaPct: params.targetDeltaPct,
+        } satisfies WorkerRequest);
+      });
+      if (resp.type !== 'FACTORY_SIM_COMPLETE') throw new Error('Unexpected worker response.');
+      return resp.result;
+    } finally {
+      this.progressHandlers.delete(reqId);
+      if (this.activeBrainWorkers.get(params.brain.id) === worker) {
+        this.activeBrainWorkers.delete(params.brain.id);
+      }
+    }
+  }
+
   terminate(): void {
+    for (const stop of this.activeLocalStops.values()) {
+      stop();
+    }
+    this.activeLocalStops.clear();
+    this.activeBrainWorkers.clear();
+    this.progressHandlers.clear();
     for (const w of this.workers) {
       w.terminate();
     }

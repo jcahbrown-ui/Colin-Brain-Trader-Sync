@@ -5,7 +5,7 @@ import { PortalMode } from '../utils/aiPortal';
 import { CapabilityMode } from '../utils/capabilityMode';
 import { CnbLogo } from './CnbLogo';
 
-export type ActiveTab = 'gate' | 'vault' | 'ttsky' | 'data';
+export type ActiveTab = 'factory' | 'gate' | 'vault' | 'ttsky' | 'data';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -45,6 +45,7 @@ export const Header: React.FC<HeaderProps> = ({
   onLock,
 }) => {
   const navItems: Array<{ id: ActiveTab; label: string }> = [
+    { id: 'factory', label: 'Colin Factory' },
     { id: 'gate', label: 'Walk-Forward & 2× Gate' },
     { id: 'vault', label: 'Generations Vault' },
     { id: 'ttsky', label: 'TTSky' },

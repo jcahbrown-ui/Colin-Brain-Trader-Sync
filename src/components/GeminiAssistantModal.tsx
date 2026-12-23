@@ -86,6 +86,7 @@ export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = ({
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
+              type="button"
               onClick={onOpenPortalSettings}
               className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-[11px] font-bold flex items-center gap-1 transition-colors"
               title="Configure URL & AI Server Portal"
